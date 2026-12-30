@@ -217,6 +217,13 @@ export async function getSocialNetworkAnalysis(
     const edges: CollaborationEdge[] = [];
     const processedPairs = new Set<string>();
 
+    let maxSharedFiles = 0;
+    for (const collaborators of collaborationMap.values()) {
+      for (const sharedFiles of collaborators.values()) {
+        maxSharedFiles = Math.max(maxSharedFiles, sharedFiles.size);
+      }
+    }
+
     for (const [author1, collaborators] of collaborationMap.entries()) {
       for (const [author2, sharedFiles] of collaborators.entries()) {
         // Create a unique key for the pair (sorted)
@@ -227,11 +234,6 @@ export async function getSocialNetworkAnalysis(
         const sharedFilesList = Array.from(sharedFiles);
         // Normalize collaboration strength (0-1) based on number of shared files
         // Using a logarithmic scale to prevent outliers from dominating
-        const maxSharedFiles = Math.max(
-          ...Array.from(collaborationMap.values()).flatMap((m) =>
-            Array.from(m.values()).map((s) => s.size)
-          )
-        );
         const collaborationStrength =
           maxSharedFiles > 0
             ? Math.min(1, Math.log(sharedFilesList.length + 1) / Math.log(maxSharedFiles + 1))

@@ -73,6 +73,33 @@ describe('socialNetwork', () => {
       expect(edge?.sharedFilesList).toContain('file1.ts');
     });
 
+    it('should handle many authors who share a file', async () => {
+      const authorCount = 400;
+      const commitLine = (i: number) =>
+        `${i.toString(16).padStart(40, '0')}|Author ${i}|author${i}@example.com|2024-01-01T10:00:00Z\n`;
+      const everyone = Array.from(
+        { length: authorCount },
+        (_, i) => commitLine(i) + '1\t0\tshared.ts\n'
+      );
+      // The first two authors share two more files
+      const pair = [0, 1].map((i) => commitLine(i) + '1\t0\ta.ts\n1\t0\tb.ts\n');
+
+      const mockGit = {
+        checkIsRepo: vi.fn().mockResolvedValue(true),
+        raw: vi.fn().mockResolvedValue([...everyone, ...pair].join('')),
+      };
+
+      vi.mocked(simpleGit).mockReturnValue(mockGit as any);
+
+      const result = await getSocialNetworkAnalysis('/test/repo', false);
+
+      const { edges } = result.collaborationGraph;
+      expect(edges).toHaveLength((authorCount * (authorCount - 1)) / 2);
+      expect(edges[0]).toMatchObject({ sharedFiles: 3, collaborationStrength: 1 });
+      expect(edges[1].sharedFiles).toBe(1);
+      expect(edges[1].collaborationStrength).toBeCloseTo(Math.log(2) / Math.log(4));
+    });
+
     it('should detect knowledge silos (files with 1-2 authors)', async () => {
       const hash1 = 'a'.repeat(40);
       const hash2 = 'b'.repeat(40);
