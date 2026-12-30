@@ -79,7 +79,7 @@ describe('AddRepoModal', () => {
       startCloning();
       await waitFor(() => expect(api.startClone).toHaveBeenCalled());
 
-      fireEvent.click(document.querySelector('.fixed')!);
+      fireEvent.click(document.querySelector('.fixed') as Element);
       expect(onClose).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

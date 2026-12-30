@@ -12,11 +12,11 @@ import {
 
 type Mode = 'clone' | 'upload' | 'local';
 
-const MODES: { mode: Mode; label: string; submit: string; submitting: string }[] = [
-  { mode: 'clone', label: 'From URL', submit: 'Clone Repository', submitting: 'Cloning…' },
-  { mode: 'upload', label: 'Upload ZIP', submit: 'Upload Repository', submitting: 'Uploading…' },
-  { mode: 'local', label: 'Local Folder', submit: 'Add Repository', submitting: 'Adding…' },
-];
+const MODES: Record<Mode, { label: string; submit: string; submitting: string }> = {
+  clone: { label: 'From URL', submit: 'Clone Repository', submitting: 'Cloning…' },
+  upload: { label: 'Upload ZIP', submit: 'Upload Repository', submitting: 'Uploading…' },
+  local: { label: 'Local Folder', submit: 'Add Repository', submitting: 'Adding…' },
+};
 
 const CLONE_POLL_MS = 1000;
 const CLONE_POLL_MAX_FAILURES = 5;
@@ -59,7 +59,7 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
   if (!isOpen) return null;
 
   const isCloning = isSubmitting && mode === 'clone';
-  const labels = MODES.find((m) => m.mode === mode)!;
+  const labels = MODES[mode];
   const isComplete = {
     clone: !!repositoryUrl.trim(),
     upload: !!selectedFile,
@@ -275,7 +275,7 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
           Add Repository to Project
         </h3>
         <div className="mb-4 flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-sm dark:border-gray-700 dark:bg-gray-900">
-          {MODES.map(({ mode: value, label }) => (
+          {(Object.keys(MODES) as Mode[]).map((value) => (
             <button
               key={value}
               type="button"
@@ -291,7 +291,7 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
                   : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
               }`}
             >
-              {label}
+              {MODES[value].label}
             </button>
           ))}
         </div>
