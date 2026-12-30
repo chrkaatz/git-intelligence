@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["**", "!**/package-lock.json", "!**/routeTree.gen.ts", "!server/projects.json"]
+  },
+  "assist": { "enabled": false },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100,
+    "lineEnding": "lf"
+  },
+  "javascript": { "formatter": { "quoteStyle": "single", "trailingCommas": "es5" } },
+  "css": {
+    "parser": { "tailwindDirectives": true },
+    "formatter": { "quoteStyle": "single" }
+  },
+  "yaml": { "formatter": { "quoteStyle": "single" } },
+  "linter": {
+    "enabled": true,
+    // The server is only formatted
+    "includes": ["client/src/**/*.ts", "client/src/**/*.tsx", "client/*.ts"],
+    "domains": { "react": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      // Off for now: too many existing findings
+      "a11y": "off",
+      "suspicious": { "noArrayIndexKey": "off", "noExplicitAny": "error" },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error"
+      },
+      "style": { "useComponentExportOnlyModules": "error" }
+    }
+  },
+  "overrides": [
+    {
+      // Tests define small components for a single test
+      "includes": ["client/src/**/__test__/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noComponentHookFactories": "off" },
+          "style": { "useComponentExportOnlyModules": "off" }
+        }
+      }
+    }
+  ]
+}

@@ -562,7 +562,10 @@ cd server && npm run build
 - `dev`: Vite development server
 - `build`: TypeScript compilation + Vite build
 - `preview`: Preview production build
-- `lint`: Biome check (rules in `client/biome.jsonc`; Prettier does the formatting)
+- `lint`: Biome lint
+- `format` / `format:check`: Biome format (also in the root and `server/`)
+
+Biome is installed and configured (`biome.jsonc`) in the root, so run `npm install` there first. It formats the whole repository and lints the client.
 
 **Server (`server/package.json`)**:
 

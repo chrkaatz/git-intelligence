@@ -118,13 +118,11 @@ async function main() {
       log(`File size: ${fileSizeMB} MB`, 'yellow');
       log('', 'yellow');
       log('You can now upload this file to Git Intelligence.', 'yellow');
-
     } finally {
       // Clean up temporary directory
       fs.rmSync(tempDir, { recursive: true, force: true });
       process.chdir(currentDir);
     }
-
   } catch (err) {
     error(err.message);
   }
@@ -139,19 +137,14 @@ function copyRecursiveSync(src, dest) {
   if (isDirectory) {
     fs.mkdirSync(dest, { recursive: true });
     fs.readdirSync(src).forEach((childItemName) => {
-      copyRecursiveSync(
-        path.join(src, childItemName),
-        path.join(dest, childItemName)
-      );
+      copyRecursiveSync(path.join(src, childItemName), path.join(dest, childItemName));
     });
   } else {
     fs.copyFileSync(src, dest);
   }
 }
 
-
 // Run the script
 main().catch((err) => {
   error(err.message);
 });
-

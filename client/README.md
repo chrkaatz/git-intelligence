@@ -13,4 +13,4 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 ## Linting
 
-`npm run lint` runs [Biome](https://biomejs.dev) with the rules in `biome.jsonc`. Prettier formats the code.
+`npm run lint` runs [Biome](https://biomejs.dev) with the rules in the root `biome.jsonc`, and `npm run format` formats the code. Biome is installed in the root, so run `npm install` there first.

@@ -26,7 +26,7 @@
 ### 🔧 Maintenance
 
 - Updated the dependencies, including major versions of simple-git, adm-zip, uuid and Vitest.
-- Replaced ESLint with Biome for linting the client. Prettier still formats the code.
+- Replaced ESLint and Prettier with Biome, configured in one root `biome.jsonc`.
 
 ---
 
@@ -396,9 +396,11 @@ Git Intelligence v0.0.1 is the initial release of a comprehensive full-stack web
    ```
 
 2. **Install all dependencies**
+
    ```bash
    npm run install:all
    ```
+
    This installs dependencies for the root, client, and server packages.
 
 ## 🚀 Usage
