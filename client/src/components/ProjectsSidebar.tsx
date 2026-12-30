@@ -39,8 +39,7 @@ export function ProjectsSidebar({
   isCollapsed = false,
   onExpand,
 }: ProjectsSidebarProps) {
-  const { projects, repositories, handleDeleteRepository, loading, error, refreshData } =
-    useApp();
+  const { projects, repositories, handleDeleteRepository, loading, error, refreshData } = useApp();
   const { showNotification } = useNotifications();
   const navigate = useNavigate();
   const router = useRouterState();
@@ -172,6 +171,8 @@ export function ProjectsSidebar({
             'success',
             `Successfully fetched changes for ${repoName}. Cache cleared - refresh analytics to see updates.`
           );
+        } else if (!result.changes.fetched) {
+          showNotification('error', `${result.message}: ${result.fetchError}`);
         } else {
           showNotification('info', result.message);
         }
@@ -236,7 +237,9 @@ export function ProjectsSidebar({
     for (const repo of projectRepos) {
       try {
         const result = await fetchRepositoryChanges(repo.id);
-        if (result.success) {
+        if (!result.changes.fetched) {
+          errorCount++;
+        } else if (result.success) {
           successCount++;
           if (result.changes.hasChanges) {
             updatedCount++;
@@ -586,7 +589,7 @@ export function ProjectsSidebar({
           );
         })}
 
-        {projects.length === 0 && (
+        {projects.length === 0 && !loading && !error && (
           <div className="text-center py-8 text-gray-500 text-sm">
             No projects yet.
             <br />

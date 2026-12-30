@@ -147,7 +147,9 @@ router.post('/:id/fetch', async (req: Request<{ id: string }>, res: Response) =>
       fetched = true;
     } catch (error: any) {
       fetchError = error.message || 'Fetch failed';
-      console.warn(`Remote fetch failed for ${repository.name}, continuing with local data: ${fetchError}`);
+      console.warn(
+        `Remote fetch failed for ${repository.name}, continuing with local data: ${fetchError}`
+      );
     }
 
     // Get current branch
@@ -201,7 +203,7 @@ router.post('/:id/fetch', async (req: Request<{ id: string }>, res: Response) =>
         ? `Successfully fetched and updated ${repository.name}`
         : fetched
           ? `Repository ${repository.name} is already up to date`
-          : `Remote unreachable for ${repository.name}, using local data`,
+          : `Could not fetch ${repository.name}, using local data`,
     });
   } catch (error: any) {
     console.error('Error fetching repository:', error);

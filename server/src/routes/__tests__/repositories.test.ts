@@ -352,6 +352,30 @@ describe('Repositories Routes', () => {
       expect(response.body.pullError).toContain('No upstream branch configured');
     });
 
+    it('should keep using local data when the remote is unreachable', async () => {
+      const project = await projectsDb.addProject('Test Project');
+      const repo = await repositoriesDb.addRepository(project.id, '/path/to/repo', 'Test Repo');
+
+      mockFs.existsSync.mockReturnValue(true);
+      mockFs.statSync.mockReturnValue({ isDirectory: () => true } as any);
+
+      const mockGit = {
+        checkIsRepo: vi.fn().mockResolvedValue(true),
+        revparse: vi.fn().mockResolvedValue('main'),
+        fetch: vi.fn().mockRejectedValue(new Error('Could not resolve host')),
+        pull: vi.fn(),
+      };
+      mockSimpleGit.mockReturnValue(mockGit as any);
+
+      const response = await request(app).post(`/repositories/${repo.id}/fetch`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.changes).toMatchObject({ fetched: false, hasChanges: false });
+      expect(response.body.fetchError).toBe('Could not resolve host');
+      expect(response.body.message).toBe('Could not fetch Test Repo, using local data');
+      expect(mockGit.pull).not.toHaveBeenCalled();
+    });
+
     it('should handle git errors', async () => {
       const project = await projectsDb.addProject('Test Project');
       const repo = await repositoriesDb.addRepository(project.id, '/path/to/repo', 'Test Repo');

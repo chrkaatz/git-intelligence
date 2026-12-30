@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { TechnicalDebtIndicators as TechnicalDebtIndicatorsComponent } from './TechnicalDebtIndicators';
 import {
+  startTechnicalDebtIndicators,
   getTechnicalDebtIndicatorsStatus,
   getTechnicalDebtIndicators,
   getOllamaSettings,
@@ -60,14 +61,11 @@ export function TechnicalDebtIndicatorsView() {
 
       try {
         // Start the job or get cached result
-        const jobResponse = await fetch(
-          `http://localhost:3001/technical-debt-indicators?repoId=${repoId}&refresh=${refresh ? 'true' : 'false'}`
-        );
-        const responseData = await jobResponse.json();
+        const responseData = await startTechnicalDebtIndicators(repoId, refresh);
 
         // If response has jobId, it's a new job - poll for progress
         // If response has indicators directly, it's cached - use it immediately
-        if (responseData.jobId) {
+        if ('jobId' in responseData) {
           const { jobId } = responseData;
 
           // Poll for progress

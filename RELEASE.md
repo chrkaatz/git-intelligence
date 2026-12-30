@@ -13,6 +13,8 @@
 - **Repository Evolution Time Window**
   - Added `sinceMonths` support to repository evolution endpoints.
   - Default evolution analysis now uses the last 12 months to reduce memory pressure; `sinceMonths=0` enables full history.
+- **Configurable Ports**
+  - `PORT` sets the server port. With Docker Compose, `SERVER_PORT` and `CLIENT_PORT` set the host ports.
 
 ### 🐛 Fixes
 
@@ -22,6 +24,9 @@
 - Activity by hour, weekday, month and year now uses the author's local time instead of the server's timezone.
 - "Analyze All" steps that time out now stop their git processes.
 - Cached statistics and developer analytics are recalculated once after the update (schema version 7).
+- Fetching a repository whose remote is unreachable no longer fails the request. The local data stays in use, and the error is shown.
+- The first load of the projects is retried while the server starts, and the sidebar shows an error with a retry button if it still fails.
+- Technical debt no longer calls a fixed `localhost:3001`, so it also works with another API URL.
 
 ### 🔧 Maintenance
 

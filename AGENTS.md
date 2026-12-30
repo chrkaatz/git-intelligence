@@ -476,7 +476,7 @@ The application provides comprehensive Git repository analytics:
    - `POST /repositories/:id/fetch` fetches and pulls latest changes
    - Backend performs:
      - Validates repository path exists and is a valid Git repository
-     - Runs `git fetch --all --prune` to fetch from all remotes
+     - Runs `git fetch --all --prune` to fetch from all remotes. If that fails, it skips the pull and reports `fetchError`
      - Attempts `git pull` for current branch (if upstream is configured)
      - Compares commit hashes before and after to detect changes
      - Clears analysis cache if changes were detected
@@ -607,7 +607,7 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
 
 ### Port Configuration
 
-- Backend hardcoded to port 3001 in `server/src/index.ts`
+- Backend port: `PORT` (default `3001`). In Docker the server listens on 3000, and `SERVER_PORT` / `CLIENT_PORT` set the host ports (see `.env.example`)
 - Frontend API base URL configurable via `VITE_API_BASE_URL` in `client/src/api.ts`
 - Optional server storage paths:
   - `DB_FILE_PATH` for LowDB file location (a `.json` path is read as `.jsonl`)
@@ -725,7 +725,6 @@ When implementing new features or making significant changes, always update the 
 
 ## Future Enhancement Opportunities
 
-- Environment variable configuration for ports/URLs
 - Database migration from LowDB to proper database (PostgreSQL, MongoDB, etc.)
 - Authentication/authorization
 - Real-time updates (WebSockets)

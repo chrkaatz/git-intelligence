@@ -208,6 +208,7 @@ export interface FetchRepositoryResult {
     beforeHash: string;
     afterHash: string;
   };
+  fetchError?: string | null;
   pullError?: string | null;
   message: string;
 }
@@ -1173,6 +1174,17 @@ export const getTechnicalDebtIndicators = async (
       reject(new Error('Analysis timeout'));
     }, 300000);
   });
+};
+
+// Returns the cached result, or the job that calculates it
+export const startTechnicalDebtIndicators = async (
+  repoId: string,
+  refresh: boolean
+): Promise<TechnicalDebtIndicators | { jobId: string }> => {
+  const response = await api.get('/technical-debt-indicators', {
+    params: { repoId, refresh },
+  });
+  return response.data;
 };
 
 export const getTechnicalDebtIndicatorsStatus = async (jobId: string): Promise<JobStatus> => {
