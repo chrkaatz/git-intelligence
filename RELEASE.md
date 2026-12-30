@@ -27,6 +27,7 @@
 
 - Updated the dependencies, including major versions of simple-git, adm-zip, uuid and Vitest.
 - Replaced ESLint and Prettier with Biome, configured in one root `biome.jsonc`.
+- Updated to TypeScript 7. The server dev script now uses tsx instead of nodemon with ts-node.
 
 ---
 

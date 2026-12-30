@@ -66,14 +66,14 @@ git-intelligence/
 
 - **Runtime**: Node.js (v22+)
 - **Framework**: Express 5.1.0
-- **Language**: TypeScript 5.9.3
+- **Language**: TypeScript 7
 - **Git Operations**: simple-git 4
 - **File Upload**: multer 2.0.2
 - **ZIP Handling**: adm-zip 0.7
 - **CORS**: cors 2.8.5
 - **Persistence**: LowDB 7 (JSON file-based database with schema versioning)
 - **Database File**: `server/db.json` (replaces `projects.json`)
-- **Dev Server**: nodemon 3.1.11 with ts-node 10.9.2
+- **Dev Server**: tsx (watch mode)
 - **Testing**: Vitest 5 with coverage support
 - **UUID**: uuid 14 for generating IDs
 - **AI Integration**: Ollama service integration (optional, for AI-powered analysis)
@@ -569,7 +569,7 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
 
 **Server (`server/package.json`)**:
 
-- `dev`: Nodemon with ts-node (auto-reload)
+- `dev`: `tsx watch` (auto-reload, no type check; `build` checks the types)
 - `build`: TypeScript compilation
 - `start`: Run compiled JavaScript
 - `test`: Run Vitest tests once
