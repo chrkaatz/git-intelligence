@@ -27,7 +27,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const project = await getProject(req.params.id);
     if (!project) {
@@ -52,7 +52,7 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', async (req: Request<{ id: string }>, res: Response) => {
   const { name, description } = req.body;
   try {
     const project = await updateProject(req.params.id, { name, description });
@@ -65,7 +65,7 @@ router.put('/:id', async (req: Request, res: Response) => {
   }
 });
 
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     await removeProject(req.params.id);
     res.status(204).send();
@@ -88,7 +88,7 @@ router.post('/reorder', async (req: Request, res: Response) => {
 });
 
 // Run all analyses for a project (batch for all repositories)
-router.post('/:id/analyze-all', async (req: Request, res: Response) => {
+router.post('/:id/analyze-all', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const project = await getProject(req.params.id);
     if (!project) {

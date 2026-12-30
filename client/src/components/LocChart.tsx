@@ -66,7 +66,7 @@ export const LocChart: React.FC<LocChartProps> = ({ data }) => {
               itemStyle={{
                 color: '#111827',
               }}
-              labelFormatter={(value) => new Date(value).toLocaleDateString()}
+              labelFormatter={(value) => new Date(String(value)).toLocaleDateString()}
             />
             <Area
               type="monotone"

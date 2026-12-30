@@ -17,7 +17,26 @@ export function throwIfGitAborted(): void {
   abortContext.getStore()?.throwIfAborted();
 }
 
+// simple-git drops these variables unless they are allowed by name. They hold the user's own
+// connection and login settings, like the GIT_SSH_COMMAND in docker-compose.ssh.yml.
+const ALLOWED_ENVIRONMENT = [
+  'GIT_ASKPASS',
+  'GIT_CONFIG_GLOBAL',
+  'GIT_CONFIG_SYSTEM',
+  'GIT_PROXY_COMMAND',
+  'GIT_SSH',
+  'GIT_SSH_COMMAND',
+  'GIT_SSH_VARIANT',
+  'GIT_SSL_CAINFO',
+  'GIT_SSL_NO_VERIFY',
+  'GIT_TERMINAL_PROMPT',
+  'SSH_ASKPASS',
+];
+
 export function createGit(repoPath: string): SimpleGit {
   const abort = abortContext.getStore();
-  return abort ? simpleGit(repoPath, { abort }) : simpleGit(repoPath);
+  return simpleGit(repoPath, {
+    allowEnvironment: ALLOWED_ENVIRONMENT,
+    ...(abort ? { abort } : {}),
+  });
 }

@@ -432,7 +432,7 @@ export function RiskAnalytics({
                           <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
                           <Tooltip
                             labelFormatter={(value) => {
-                              const date = new Date(value);
+                              const date = new Date(String(value));
                               return date.toLocaleDateString();
                             }}
                           />

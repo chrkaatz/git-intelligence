@@ -48,7 +48,7 @@ router.get('/analyze-all/active', async (req: Request, res: Response) => {
   res.json(activeJobs);
 });
 
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const repository = await getRepository(req.params.id);
     if (!repository) {
@@ -76,7 +76,7 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     await removeRepository(req.params.id);
     res.status(204).send();
@@ -101,7 +101,7 @@ router.post('/reorder', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/:id/fetch', async (req: Request, res: Response) => {
+router.post('/:id/fetch', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const repository = await getRepository(req.params.id);
     if (!repository) {
@@ -200,7 +200,7 @@ router.post('/:id/fetch', async (req: Request, res: Response) => {
 });
 
 // Run all analyses for a repository
-router.post('/:id/analyze-all', async (req: Request, res: Response) => {
+router.post('/:id/analyze-all', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const repository = await getRepository(req.params.id);
     if (!repository) {

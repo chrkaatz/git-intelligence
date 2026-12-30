@@ -9,84 +9,39 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TechnicalDebtIndicatorsRouteImport } from './routes/technical-debt-indicators'
-import { Route as SocialNetworkAnalysisRouteImport } from './routes/social-network-analysis'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as RiskAnalyticsRouteImport } from './routes/risk-analytics'
-import { Route as RepositoryEvolutionRouteImport } from './routes/repository-evolution'
-import { Route as ReadinessDiagnosticsRouteImport } from './routes/readiness-diagnostics'
-import { Route as ProjectsRouteImport } from './routes/projects'
-import { Route as DeveloperAnalyticsRouteImport } from './routes/developer-analytics'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as CodebaseHealthRouteImport } from './routes/codebase-health'
-import { Route as BusFactorAndOwnershipRouteImport } from './routes/bus-factor-and-ownership'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TechnicalDebtIndicatorsRepoIdRouteImport } from './routes/technical-debt-indicators.$repoId'
-import { Route as SocialNetworkAnalysisRepoIdRouteImport } from './routes/social-network-analysis.$repoId'
-import { Route as RiskAnalyticsRepoIdRouteImport } from './routes/risk-analytics.$repoId'
-import { Route as RepositoryEvolutionRepoIdRouteImport } from './routes/repository-evolution.$repoId'
-import { Route as ReadinessDiagnosticsRepoIdRouteImport } from './routes/readiness-diagnostics.$repoId'
-import { Route as DeveloperAnalyticsRepoIdRouteImport } from './routes/developer-analytics.$repoId'
-import { Route as DashboardRepoIdRouteImport } from './routes/dashboard.$repoId'
-import { Route as CrossRepoTechnicalDebtIndicatorsProjectIdRouteImport } from './routes/cross-repo-technical-debt-indicators.$projectId'
-import { Route as CrossRepoSocialNetworkAnalysisProjectIdRouteImport } from './routes/cross-repo-social-network-analysis.$projectId'
-import { Route as CrossRepoRiskAnalyticsProjectIdRouteImport } from './routes/cross-repo-risk-analytics.$projectId'
-import { Route as CrossRepoRepositoryEvolutionProjectIdRouteImport } from './routes/cross-repo-repository-evolution.$projectId'
-import { Route as CrossRepoReadinessDiagnosticsProjectIdRouteImport } from './routes/cross-repo-readiness-diagnostics.$projectId'
-import { Route as CrossRepoCodebaseHealthProjectIdRouteImport } from './routes/cross-repo-codebase-health.$projectId'
-import { Route as CrossRepoBusFactorAndOwnershipProjectIdRouteImport } from './routes/cross-repo-bus-factor-and-ownership.$projectId'
-import { Route as CrossRepoAnalyticsProjectIdRouteImport } from './routes/cross-repo-analytics.$projectId'
-import { Route as CodebaseHealthRepoIdRouteImport } from './routes/codebase-health.$repoId'
+import { Route as BusFactorAndOwnershipRouteImport } from './routes/bus-factor-and-ownership'
+import { Route as CodebaseHealthRouteImport } from './routes/codebase-health'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DeveloperAnalyticsRouteImport } from './routes/developer-analytics'
+import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as ReadinessDiagnosticsRouteImport } from './routes/readiness-diagnostics'
+import { Route as RepositoryEvolutionRouteImport } from './routes/repository-evolution'
+import { Route as RiskAnalyticsRouteImport } from './routes/risk-analytics'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SocialNetworkAnalysisRouteImport } from './routes/social-network-analysis'
+import { Route as TechnicalDebtIndicatorsRouteImport } from './routes/technical-debt-indicators'
 import { Route as BusFactorAndOwnershipRepoIdRouteImport } from './routes/bus-factor-and-ownership.$repoId'
+import { Route as CodebaseHealthRepoIdRouteImport } from './routes/codebase-health.$repoId'
+import { Route as CrossRepoAnalyticsProjectIdRouteImport } from './routes/cross-repo-analytics.$projectId'
+import { Route as CrossRepoBusFactorAndOwnershipProjectIdRouteImport } from './routes/cross-repo-bus-factor-and-ownership.$projectId'
+import { Route as CrossRepoCodebaseHealthProjectIdRouteImport } from './routes/cross-repo-codebase-health.$projectId'
+import { Route as CrossRepoReadinessDiagnosticsProjectIdRouteImport } from './routes/cross-repo-readiness-diagnostics.$projectId'
+import { Route as CrossRepoRepositoryEvolutionProjectIdRouteImport } from './routes/cross-repo-repository-evolution.$projectId'
+import { Route as CrossRepoRiskAnalyticsProjectIdRouteImport } from './routes/cross-repo-risk-analytics.$projectId'
+import { Route as CrossRepoSocialNetworkAnalysisProjectIdRouteImport } from './routes/cross-repo-social-network-analysis.$projectId'
+import { Route as CrossRepoTechnicalDebtIndicatorsProjectIdRouteImport } from './routes/cross-repo-technical-debt-indicators.$projectId'
+import { Route as DashboardRepoIdRouteImport } from './routes/dashboard.$repoId'
+import { Route as DeveloperAnalyticsRepoIdRouteImport } from './routes/developer-analytics.$repoId'
+import { Route as ReadinessDiagnosticsRepoIdRouteImport } from './routes/readiness-diagnostics.$repoId'
+import { Route as RepositoryEvolutionRepoIdRouteImport } from './routes/repository-evolution.$repoId'
+import { Route as RiskAnalyticsRepoIdRouteImport } from './routes/risk-analytics.$repoId'
+import { Route as SocialNetworkAnalysisRepoIdRouteImport } from './routes/social-network-analysis.$repoId'
+import { Route as TechnicalDebtIndicatorsRepoIdRouteImport } from './routes/technical-debt-indicators.$repoId'
 
-const TechnicalDebtIndicatorsRoute = TechnicalDebtIndicatorsRouteImport.update({
-  id: '/technical-debt-indicators',
-  path: '/technical-debt-indicators',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SocialNetworkAnalysisRoute = SocialNetworkAnalysisRouteImport.update({
-  id: '/social-network-analysis',
-  path: '/social-network-analysis',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RiskAnalyticsRoute = RiskAnalyticsRouteImport.update({
-  id: '/risk-analytics',
-  path: '/risk-analytics',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RepositoryEvolutionRoute = RepositoryEvolutionRouteImport.update({
-  id: '/repository-evolution',
-  path: '/repository-evolution',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReadinessDiagnosticsRoute = ReadinessDiagnosticsRouteImport.update({
-  id: '/readiness-diagnostics',
-  path: '/readiness-diagnostics',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectsRoute = ProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeveloperAnalyticsRoute = DeveloperAnalyticsRouteImport.update({
-  id: '/developer-analytics',
-  path: '/developer-analytics',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CodebaseHealthRoute = CodebaseHealthRouteImport.update({
-  id: '/codebase-health',
-  path: '/codebase-health',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BusFactorAndOwnershipRoute = BusFactorAndOwnershipRouteImport.update({
@@ -94,85 +49,71 @@ const BusFactorAndOwnershipRoute = BusFactorAndOwnershipRouteImport.update({
   path: '/bus-factor-and-ownership',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const CodebaseHealthRoute = CodebaseHealthRouteImport.update({
+  id: '/codebase-health',
+  path: '/codebase-health',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TechnicalDebtIndicatorsRepoIdRoute =
-  TechnicalDebtIndicatorsRepoIdRouteImport.update({
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeveloperAnalyticsRoute = DeveloperAnalyticsRouteImport.update({
+  id: '/developer-analytics',
+  path: '/developer-analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsRoute = ProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReadinessDiagnosticsRoute = ReadinessDiagnosticsRouteImport.update({
+  id: '/readiness-diagnostics',
+  path: '/readiness-diagnostics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RepositoryEvolutionRoute = RepositoryEvolutionRouteImport.update({
+  id: '/repository-evolution',
+  path: '/repository-evolution',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiskAnalyticsRoute = RiskAnalyticsRouteImport.update({
+  id: '/risk-analytics',
+  path: '/risk-analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SocialNetworkAnalysisRoute = SocialNetworkAnalysisRouteImport.update({
+  id: '/social-network-analysis',
+  path: '/social-network-analysis',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TechnicalDebtIndicatorsRoute = TechnicalDebtIndicatorsRouteImport.update({
+  id: '/technical-debt-indicators',
+  path: '/technical-debt-indicators',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BusFactorAndOwnershipRepoIdRoute =
+  BusFactorAndOwnershipRepoIdRouteImport.update({
     id: '/$repoId',
     path: '/$repoId',
-    getParentRoute: () => TechnicalDebtIndicatorsRoute,
+    getParentRoute: () => BusFactorAndOwnershipRoute,
   } as any)
-const SocialNetworkAnalysisRepoIdRoute =
-  SocialNetworkAnalysisRepoIdRouteImport.update({
-    id: '/$repoId',
-    path: '/$repoId',
-    getParentRoute: () => SocialNetworkAnalysisRoute,
-  } as any)
-const RiskAnalyticsRepoIdRoute = RiskAnalyticsRepoIdRouteImport.update({
+const CodebaseHealthRepoIdRoute = CodebaseHealthRepoIdRouteImport.update({
   id: '/$repoId',
   path: '/$repoId',
-  getParentRoute: () => RiskAnalyticsRoute,
+  getParentRoute: () => CodebaseHealthRoute,
 } as any)
-const RepositoryEvolutionRepoIdRoute =
-  RepositoryEvolutionRepoIdRouteImport.update({
-    id: '/$repoId',
-    path: '/$repoId',
-    getParentRoute: () => RepositoryEvolutionRoute,
-  } as any)
-const ReadinessDiagnosticsRepoIdRoute =
-  ReadinessDiagnosticsRepoIdRouteImport.update({
-    id: '/$repoId',
-    path: '/$repoId',
-    getParentRoute: () => ReadinessDiagnosticsRoute,
-  } as any)
-const DeveloperAnalyticsRepoIdRoute =
-  DeveloperAnalyticsRepoIdRouteImport.update({
-    id: '/$repoId',
-    path: '/$repoId',
-    getParentRoute: () => DeveloperAnalyticsRoute,
-  } as any)
-const DashboardRepoIdRoute = DashboardRepoIdRouteImport.update({
-  id: '/$repoId',
-  path: '/$repoId',
-  getParentRoute: () => DashboardRoute,
-} as any)
-const CrossRepoTechnicalDebtIndicatorsProjectIdRoute =
-  CrossRepoTechnicalDebtIndicatorsProjectIdRouteImport.update({
-    id: '/cross-repo-technical-debt-indicators/$projectId',
-    path: '/cross-repo-technical-debt-indicators/$projectId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CrossRepoSocialNetworkAnalysisProjectIdRoute =
-  CrossRepoSocialNetworkAnalysisProjectIdRouteImport.update({
-    id: '/cross-repo-social-network-analysis/$projectId',
-    path: '/cross-repo-social-network-analysis/$projectId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CrossRepoRiskAnalyticsProjectIdRoute =
-  CrossRepoRiskAnalyticsProjectIdRouteImport.update({
-    id: '/cross-repo-risk-analytics/$projectId',
-    path: '/cross-repo-risk-analytics/$projectId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CrossRepoRepositoryEvolutionProjectIdRoute =
-  CrossRepoRepositoryEvolutionProjectIdRouteImport.update({
-    id: '/cross-repo-repository-evolution/$projectId',
-    path: '/cross-repo-repository-evolution/$projectId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CrossRepoReadinessDiagnosticsProjectIdRoute =
-  CrossRepoReadinessDiagnosticsProjectIdRouteImport.update({
-    id: '/cross-repo-readiness-diagnostics/$projectId',
-    path: '/cross-repo-readiness-diagnostics/$projectId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const CrossRepoCodebaseHealthProjectIdRoute =
-  CrossRepoCodebaseHealthProjectIdRouteImport.update({
-    id: '/cross-repo-codebase-health/$projectId',
-    path: '/cross-repo-codebase-health/$projectId',
+const CrossRepoAnalyticsProjectIdRoute =
+  CrossRepoAnalyticsProjectIdRouteImport.update({
+    id: '/cross-repo-analytics/$projectId',
+    path: '/cross-repo-analytics/$projectId',
     getParentRoute: () => rootRouteImport,
   } as any)
 const CrossRepoBusFactorAndOwnershipProjectIdRoute =
@@ -181,22 +122,81 @@ const CrossRepoBusFactorAndOwnershipProjectIdRoute =
     path: '/cross-repo-bus-factor-and-ownership/$projectId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const CrossRepoAnalyticsProjectIdRoute =
-  CrossRepoAnalyticsProjectIdRouteImport.update({
-    id: '/cross-repo-analytics/$projectId',
-    path: '/cross-repo-analytics/$projectId',
+const CrossRepoCodebaseHealthProjectIdRoute =
+  CrossRepoCodebaseHealthProjectIdRouteImport.update({
+    id: '/cross-repo-codebase-health/$projectId',
+    path: '/cross-repo-codebase-health/$projectId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const CodebaseHealthRepoIdRoute = CodebaseHealthRepoIdRouteImport.update({
+const CrossRepoReadinessDiagnosticsProjectIdRoute =
+  CrossRepoReadinessDiagnosticsProjectIdRouteImport.update({
+    id: '/cross-repo-readiness-diagnostics/$projectId',
+    path: '/cross-repo-readiness-diagnostics/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CrossRepoRepositoryEvolutionProjectIdRoute =
+  CrossRepoRepositoryEvolutionProjectIdRouteImport.update({
+    id: '/cross-repo-repository-evolution/$projectId',
+    path: '/cross-repo-repository-evolution/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CrossRepoRiskAnalyticsProjectIdRoute =
+  CrossRepoRiskAnalyticsProjectIdRouteImport.update({
+    id: '/cross-repo-risk-analytics/$projectId',
+    path: '/cross-repo-risk-analytics/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CrossRepoSocialNetworkAnalysisProjectIdRoute =
+  CrossRepoSocialNetworkAnalysisProjectIdRouteImport.update({
+    id: '/cross-repo-social-network-analysis/$projectId',
+    path: '/cross-repo-social-network-analysis/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CrossRepoTechnicalDebtIndicatorsProjectIdRoute =
+  CrossRepoTechnicalDebtIndicatorsProjectIdRouteImport.update({
+    id: '/cross-repo-technical-debt-indicators/$projectId',
+    path: '/cross-repo-technical-debt-indicators/$projectId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DashboardRepoIdRoute = DashboardRepoIdRouteImport.update({
   id: '/$repoId',
   path: '/$repoId',
-  getParentRoute: () => CodebaseHealthRoute,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const BusFactorAndOwnershipRepoIdRoute =
-  BusFactorAndOwnershipRepoIdRouteImport.update({
+const DeveloperAnalyticsRepoIdRoute =
+  DeveloperAnalyticsRepoIdRouteImport.update({
     id: '/$repoId',
     path: '/$repoId',
-    getParentRoute: () => BusFactorAndOwnershipRoute,
+    getParentRoute: () => DeveloperAnalyticsRoute,
+  } as any)
+const ReadinessDiagnosticsRepoIdRoute =
+  ReadinessDiagnosticsRepoIdRouteImport.update({
+    id: '/$repoId',
+    path: '/$repoId',
+    getParentRoute: () => ReadinessDiagnosticsRoute,
+  } as any)
+const RepositoryEvolutionRepoIdRoute =
+  RepositoryEvolutionRepoIdRouteImport.update({
+    id: '/$repoId',
+    path: '/$repoId',
+    getParentRoute: () => RepositoryEvolutionRoute,
+  } as any)
+const RiskAnalyticsRepoIdRoute = RiskAnalyticsRepoIdRouteImport.update({
+  id: '/$repoId',
+  path: '/$repoId',
+  getParentRoute: () => RiskAnalyticsRoute,
+} as any)
+const SocialNetworkAnalysisRepoIdRoute =
+  SocialNetworkAnalysisRepoIdRouteImport.update({
+    id: '/$repoId',
+    path: '/$repoId',
+    getParentRoute: () => SocialNetworkAnalysisRoute,
+  } as any)
+const TechnicalDebtIndicatorsRepoIdRoute =
+  TechnicalDebtIndicatorsRepoIdRouteImport.update({
+    id: '/$repoId',
+    path: '/$repoId',
+    getParentRoute: () => TechnicalDebtIndicatorsRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -414,74 +414,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/technical-debt-indicators': {
-      id: '/technical-debt-indicators'
-      path: '/technical-debt-indicators'
-      fullPath: '/technical-debt-indicators'
-      preLoaderRoute: typeof TechnicalDebtIndicatorsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/social-network-analysis': {
-      id: '/social-network-analysis'
-      path: '/social-network-analysis'
-      fullPath: '/social-network-analysis'
-      preLoaderRoute: typeof SocialNetworkAnalysisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/risk-analytics': {
-      id: '/risk-analytics'
-      path: '/risk-analytics'
-      fullPath: '/risk-analytics'
-      preLoaderRoute: typeof RiskAnalyticsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/repository-evolution': {
-      id: '/repository-evolution'
-      path: '/repository-evolution'
-      fullPath: '/repository-evolution'
-      preLoaderRoute: typeof RepositoryEvolutionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/readiness-diagnostics': {
-      id: '/readiness-diagnostics'
-      path: '/readiness-diagnostics'
-      fullPath: '/readiness-diagnostics'
-      preLoaderRoute: typeof ReadinessDiagnosticsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/projects': {
-      id: '/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof ProjectsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/developer-analytics': {
-      id: '/developer-analytics'
-      path: '/developer-analytics'
-      fullPath: '/developer-analytics'
-      preLoaderRoute: typeof DeveloperAnalyticsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/codebase-health': {
-      id: '/codebase-health'
-      path: '/codebase-health'
-      fullPath: '/codebase-health'
-      preLoaderRoute: typeof CodebaseHealthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bus-factor-and-ownership': {
@@ -491,102 +428,95 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BusFactorAndOwnershipRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/codebase-health': {
+      id: '/codebase-health'
+      path: '/codebase-health'
+      fullPath: '/codebase-health'
+      preLoaderRoute: typeof CodebaseHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/technical-debt-indicators/$repoId': {
-      id: '/technical-debt-indicators/$repoId'
-      path: '/$repoId'
-      fullPath: '/technical-debt-indicators/$repoId'
-      preLoaderRoute: typeof TechnicalDebtIndicatorsRepoIdRouteImport
-      parentRoute: typeof TechnicalDebtIndicatorsRoute
-    }
-    '/social-network-analysis/$repoId': {
-      id: '/social-network-analysis/$repoId'
-      path: '/$repoId'
-      fullPath: '/social-network-analysis/$repoId'
-      preLoaderRoute: typeof SocialNetworkAnalysisRepoIdRouteImport
-      parentRoute: typeof SocialNetworkAnalysisRoute
-    }
-    '/risk-analytics/$repoId': {
-      id: '/risk-analytics/$repoId'
-      path: '/$repoId'
-      fullPath: '/risk-analytics/$repoId'
-      preLoaderRoute: typeof RiskAnalyticsRepoIdRouteImport
-      parentRoute: typeof RiskAnalyticsRoute
-    }
-    '/repository-evolution/$repoId': {
-      id: '/repository-evolution/$repoId'
-      path: '/$repoId'
-      fullPath: '/repository-evolution/$repoId'
-      preLoaderRoute: typeof RepositoryEvolutionRepoIdRouteImport
-      parentRoute: typeof RepositoryEvolutionRoute
-    }
-    '/readiness-diagnostics/$repoId': {
-      id: '/readiness-diagnostics/$repoId'
-      path: '/$repoId'
-      fullPath: '/readiness-diagnostics/$repoId'
-      preLoaderRoute: typeof ReadinessDiagnosticsRepoIdRouteImport
-      parentRoute: typeof ReadinessDiagnosticsRoute
-    }
-    '/developer-analytics/$repoId': {
-      id: '/developer-analytics/$repoId'
-      path: '/$repoId'
-      fullPath: '/developer-analytics/$repoId'
-      preLoaderRoute: typeof DeveloperAnalyticsRepoIdRouteImport
-      parentRoute: typeof DeveloperAnalyticsRoute
-    }
-    '/dashboard/$repoId': {
-      id: '/dashboard/$repoId'
-      path: '/$repoId'
-      fullPath: '/dashboard/$repoId'
-      preLoaderRoute: typeof DashboardRepoIdRouteImport
-      parentRoute: typeof DashboardRoute
-    }
-    '/cross-repo-technical-debt-indicators/$projectId': {
-      id: '/cross-repo-technical-debt-indicators/$projectId'
-      path: '/cross-repo-technical-debt-indicators/$projectId'
-      fullPath: '/cross-repo-technical-debt-indicators/$projectId'
-      preLoaderRoute: typeof CrossRepoTechnicalDebtIndicatorsProjectIdRouteImport
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cross-repo-social-network-analysis/$projectId': {
-      id: '/cross-repo-social-network-analysis/$projectId'
-      path: '/cross-repo-social-network-analysis/$projectId'
-      fullPath: '/cross-repo-social-network-analysis/$projectId'
-      preLoaderRoute: typeof CrossRepoSocialNetworkAnalysisProjectIdRouteImport
+    '/developer-analytics': {
+      id: '/developer-analytics'
+      path: '/developer-analytics'
+      fullPath: '/developer-analytics'
+      preLoaderRoute: typeof DeveloperAnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cross-repo-risk-analytics/$projectId': {
-      id: '/cross-repo-risk-analytics/$projectId'
-      path: '/cross-repo-risk-analytics/$projectId'
-      fullPath: '/cross-repo-risk-analytics/$projectId'
-      preLoaderRoute: typeof CrossRepoRiskAnalyticsProjectIdRouteImport
+    '/projects': {
+      id: '/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cross-repo-repository-evolution/$projectId': {
-      id: '/cross-repo-repository-evolution/$projectId'
-      path: '/cross-repo-repository-evolution/$projectId'
-      fullPath: '/cross-repo-repository-evolution/$projectId'
-      preLoaderRoute: typeof CrossRepoRepositoryEvolutionProjectIdRouteImport
+    '/readiness-diagnostics': {
+      id: '/readiness-diagnostics'
+      path: '/readiness-diagnostics'
+      fullPath: '/readiness-diagnostics'
+      preLoaderRoute: typeof ReadinessDiagnosticsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cross-repo-readiness-diagnostics/$projectId': {
-      id: '/cross-repo-readiness-diagnostics/$projectId'
-      path: '/cross-repo-readiness-diagnostics/$projectId'
-      fullPath: '/cross-repo-readiness-diagnostics/$projectId'
-      preLoaderRoute: typeof CrossRepoReadinessDiagnosticsProjectIdRouteImport
+    '/repository-evolution': {
+      id: '/repository-evolution'
+      path: '/repository-evolution'
+      fullPath: '/repository-evolution'
+      preLoaderRoute: typeof RepositoryEvolutionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cross-repo-codebase-health/$projectId': {
-      id: '/cross-repo-codebase-health/$projectId'
-      path: '/cross-repo-codebase-health/$projectId'
-      fullPath: '/cross-repo-codebase-health/$projectId'
-      preLoaderRoute: typeof CrossRepoCodebaseHealthProjectIdRouteImport
+    '/risk-analytics': {
+      id: '/risk-analytics'
+      path: '/risk-analytics'
+      fullPath: '/risk-analytics'
+      preLoaderRoute: typeof RiskAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/social-network-analysis': {
+      id: '/social-network-analysis'
+      path: '/social-network-analysis'
+      fullPath: '/social-network-analysis'
+      preLoaderRoute: typeof SocialNetworkAnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/technical-debt-indicators': {
+      id: '/technical-debt-indicators'
+      path: '/technical-debt-indicators'
+      fullPath: '/technical-debt-indicators'
+      preLoaderRoute: typeof TechnicalDebtIndicatorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bus-factor-and-ownership/$repoId': {
+      id: '/bus-factor-and-ownership/$repoId'
+      path: '/$repoId'
+      fullPath: '/bus-factor-and-ownership/$repoId'
+      preLoaderRoute: typeof BusFactorAndOwnershipRepoIdRouteImport
+      parentRoute: typeof BusFactorAndOwnershipRoute
+    }
+    '/codebase-health/$repoId': {
+      id: '/codebase-health/$repoId'
+      path: '/$repoId'
+      fullPath: '/codebase-health/$repoId'
+      preLoaderRoute: typeof CodebaseHealthRepoIdRouteImport
+      parentRoute: typeof CodebaseHealthRoute
+    }
+    '/cross-repo-analytics/$projectId': {
+      id: '/cross-repo-analytics/$projectId'
+      path: '/cross-repo-analytics/$projectId'
+      fullPath: '/cross-repo-analytics/$projectId'
+      preLoaderRoute: typeof CrossRepoAnalyticsProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cross-repo-bus-factor-and-ownership/$projectId': {
@@ -596,26 +526,96 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrossRepoBusFactorAndOwnershipProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cross-repo-analytics/$projectId': {
-      id: '/cross-repo-analytics/$projectId'
-      path: '/cross-repo-analytics/$projectId'
-      fullPath: '/cross-repo-analytics/$projectId'
-      preLoaderRoute: typeof CrossRepoAnalyticsProjectIdRouteImport
+    '/cross-repo-codebase-health/$projectId': {
+      id: '/cross-repo-codebase-health/$projectId'
+      path: '/cross-repo-codebase-health/$projectId'
+      fullPath: '/cross-repo-codebase-health/$projectId'
+      preLoaderRoute: typeof CrossRepoCodebaseHealthProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/codebase-health/$repoId': {
-      id: '/codebase-health/$repoId'
-      path: '/$repoId'
-      fullPath: '/codebase-health/$repoId'
-      preLoaderRoute: typeof CodebaseHealthRepoIdRouteImport
-      parentRoute: typeof CodebaseHealthRoute
+    '/cross-repo-readiness-diagnostics/$projectId': {
+      id: '/cross-repo-readiness-diagnostics/$projectId'
+      path: '/cross-repo-readiness-diagnostics/$projectId'
+      fullPath: '/cross-repo-readiness-diagnostics/$projectId'
+      preLoaderRoute: typeof CrossRepoReadinessDiagnosticsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/bus-factor-and-ownership/$repoId': {
-      id: '/bus-factor-and-ownership/$repoId'
+    '/cross-repo-repository-evolution/$projectId': {
+      id: '/cross-repo-repository-evolution/$projectId'
+      path: '/cross-repo-repository-evolution/$projectId'
+      fullPath: '/cross-repo-repository-evolution/$projectId'
+      preLoaderRoute: typeof CrossRepoRepositoryEvolutionProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cross-repo-risk-analytics/$projectId': {
+      id: '/cross-repo-risk-analytics/$projectId'
+      path: '/cross-repo-risk-analytics/$projectId'
+      fullPath: '/cross-repo-risk-analytics/$projectId'
+      preLoaderRoute: typeof CrossRepoRiskAnalyticsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cross-repo-social-network-analysis/$projectId': {
+      id: '/cross-repo-social-network-analysis/$projectId'
+      path: '/cross-repo-social-network-analysis/$projectId'
+      fullPath: '/cross-repo-social-network-analysis/$projectId'
+      preLoaderRoute: typeof CrossRepoSocialNetworkAnalysisProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cross-repo-technical-debt-indicators/$projectId': {
+      id: '/cross-repo-technical-debt-indicators/$projectId'
+      path: '/cross-repo-technical-debt-indicators/$projectId'
+      fullPath: '/cross-repo-technical-debt-indicators/$projectId'
+      preLoaderRoute: typeof CrossRepoTechnicalDebtIndicatorsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/$repoId': {
+      id: '/dashboard/$repoId'
       path: '/$repoId'
-      fullPath: '/bus-factor-and-ownership/$repoId'
-      preLoaderRoute: typeof BusFactorAndOwnershipRepoIdRouteImport
-      parentRoute: typeof BusFactorAndOwnershipRoute
+      fullPath: '/dashboard/$repoId'
+      preLoaderRoute: typeof DashboardRepoIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/developer-analytics/$repoId': {
+      id: '/developer-analytics/$repoId'
+      path: '/$repoId'
+      fullPath: '/developer-analytics/$repoId'
+      preLoaderRoute: typeof DeveloperAnalyticsRepoIdRouteImport
+      parentRoute: typeof DeveloperAnalyticsRoute
+    }
+    '/readiness-diagnostics/$repoId': {
+      id: '/readiness-diagnostics/$repoId'
+      path: '/$repoId'
+      fullPath: '/readiness-diagnostics/$repoId'
+      preLoaderRoute: typeof ReadinessDiagnosticsRepoIdRouteImport
+      parentRoute: typeof ReadinessDiagnosticsRoute
+    }
+    '/repository-evolution/$repoId': {
+      id: '/repository-evolution/$repoId'
+      path: '/$repoId'
+      fullPath: '/repository-evolution/$repoId'
+      preLoaderRoute: typeof RepositoryEvolutionRepoIdRouteImport
+      parentRoute: typeof RepositoryEvolutionRoute
+    }
+    '/risk-analytics/$repoId': {
+      id: '/risk-analytics/$repoId'
+      path: '/$repoId'
+      fullPath: '/risk-analytics/$repoId'
+      preLoaderRoute: typeof RiskAnalyticsRepoIdRouteImport
+      parentRoute: typeof RiskAnalyticsRoute
+    }
+    '/social-network-analysis/$repoId': {
+      id: '/social-network-analysis/$repoId'
+      path: '/$repoId'
+      fullPath: '/social-network-analysis/$repoId'
+      preLoaderRoute: typeof SocialNetworkAnalysisRepoIdRouteImport
+      parentRoute: typeof SocialNetworkAnalysisRoute
+    }
+    '/technical-debt-indicators/$repoId': {
+      id: '/technical-debt-indicators/$repoId'
+      path: '/$repoId'
+      fullPath: '/technical-debt-indicators/$repoId'
+      preLoaderRoute: typeof TechnicalDebtIndicatorsRepoIdRouteImport
+      parentRoute: typeof TechnicalDebtIndicatorsRoute
     }
   }
 }
