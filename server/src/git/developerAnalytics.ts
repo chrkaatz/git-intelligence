@@ -80,7 +80,7 @@ export async function getDeveloperAnalytics(
       'log',
       '--all',
       '--numstat',
-      '--pretty=format:%H|%an|%ae|%ad|%G?|%s',
+      '--pretty=format:%H|%aN|%aE|%ad|%G?|%s',
       '--date=iso',
     ]);
 

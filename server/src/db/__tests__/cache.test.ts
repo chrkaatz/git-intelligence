@@ -1,3 +1,6 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   getCachedStats,
@@ -48,6 +51,28 @@ describe('cache', () => {
     mockGetDb.mockResolvedValue(testDb as any);
     // Default mock: return a stable commit hash
     mockGetLatestCommitHash.mockResolvedValue('abc123def456');
+  });
+
+  describe('.mailmap', () => {
+    it('should invalidate the cache when the .mailmap changes without a commit', async () => {
+      const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'git-intelligence-'));
+      const mailmap = path.join(repo, '.mailmap');
+      try {
+        await setCachedStats(repo, { commits: 1 });
+        expect(await getCachedStats(repo)).toEqual({ commits: 1 });
+
+        fs.writeFileSync(mailmap, 'Ada <ada@example.com>');
+        expect(await getCachedStats(repo)).toBeNull();
+
+        await setCachedStats(repo, { commits: 2 });
+        expect(await getCachedStats(repo)).toEqual({ commits: 2 });
+
+        fs.writeFileSync(mailmap, 'Ada <ada@example.org>');
+        expect(await getCachedStats(repo)).toBeNull();
+      } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+      }
+    });
   });
 
   describe('getCachedStats', () => {

@@ -4,7 +4,12 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDeveloperAnalytics } from '../developerAnalytics';
+import { getBusFactorAndOwnership } from '../busFactor';
+import { getReadinessDiagnostics } from '../readinessDiagnostics';
 import { getRepositoryEvolution } from '../repositoryEvolution';
+import { getRiskAnalytics } from '../riskAnalytics';
+import { getSocialNetworkAnalysis } from '../socialNetwork';
+import { getTechnicalDebtIndicators } from '../technicalDebt';
 import { getStats } from '../stats';
 
 // These tests run real git, so that they see its exact output format.
@@ -76,6 +81,60 @@ describe('analysis of a real repository', () => {
     expect(authors[0].activeTimeWindows).toEqual({
       hourOfDay: { 0: 2 },
       dayOfWeek: { 2: 1, 3: 1 },
+    });
+  });
+
+  describe('with a .mailmap', () => {
+    const commitAs = (name: string, email: string, lines: number) => {
+      fs.writeFileSync(path.join(repo, 'file.txt'), 'line\n'.repeat(lines));
+      git(['add', '.']);
+      git(
+        ['commit', '-q', '-m', 'change', `--author=${name} <${email}>`],
+        new Date().toISOString()
+      );
+    };
+    const ada = { name: 'Ada Lovelace', email: 'ada@example.com' };
+
+    beforeEach(() => {
+      commitAs('Ada Lovelace', 'ada@example.com', 10);
+      commitAs('countess', 'home@example.org', 20);
+      commitAs('Bob', 'bob@example.com', 30);
+      // Not committed, as it also has to work then
+      fs.writeFileSync(
+        path.join(repo, '.mailmap'),
+        'Ada Lovelace <ada@example.com> countess <home@example.org>\n'
+      );
+    });
+
+    it('should count the addresses of a person as one contributor', async () => {
+      const stats = await getStats(repo, false);
+      expect(stats.summary.totalAuthors).toBe(2);
+      expect(stats.authors[0]).toMatchObject({ ...ada, commits: 2 });
+
+      const developers = await getDeveloperAnalytics(repo, false);
+      expect(developers.authors).toHaveLength(2);
+      expect(developers.authors[0]).toMatchObject({ ...ada, commits: 2, linesAdded: 20 });
+
+      const social = await getSocialNetworkAnalysis(repo, false);
+      expect(social.collaborationGraph.nodes.map((node) => node.authorEmail).sort()).toEqual([
+        'ada@example.com',
+        'bob@example.com',
+      ]);
+
+      const readiness = await getReadinessDiagnostics(repo, false);
+      expect(JSON.stringify(readiness)).toContain('Ada Lovelace');
+      expect(JSON.stringify(readiness)).not.toContain('countess');
+    });
+
+    it('should not show the replaced identity in any other analysis', async () => {
+      const results = await Promise.all([
+        getBusFactorAndOwnership(repo, false),
+        getRiskAnalytics(repo, false),
+        getTechnicalDebtIndicators(repo, false),
+      ]);
+
+      expect(JSON.stringify(results[0])).toContain('ada@example.com');
+      expect(JSON.stringify(results)).not.toMatch(/countess|home@example\.org/);
     });
   });
 

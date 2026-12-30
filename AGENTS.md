@@ -199,7 +199,7 @@ src/
 ### Data Storage
 
 - **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. Return copies of the data, not the data itself
-  - **Schema Version**: Currently v7 (older versions are migrated automatically). Cached results stay valid until new commits, so a fix to an analysis needs a migration that drops its cache
+  - **Schema Version**: Currently v7 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
   - **Structure**:
     - `projects`: Array of project objects (id, name, description, timestamps)
     - `repositories`: Array of repository objects (id, projectId, path, name, timestamps)
@@ -675,7 +675,7 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
    - `repositoryEvolution.ts` for evolution analysis
    - `busFactor.ts` for bus factor analysis
    - `socialNetwork.ts` for social network analysis
-2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly)
+2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly). Read authors with `%aN` and `%aE`, which apply the `.mailmap`, not with `%an` and `%ae`
 3. Use caching utilities from `server/src/db/cache.ts` if appropriate
 4. Return data in format matching TypeScript interfaces from `git/types.ts`
 5. Update frontend types in `api.ts` if structure changes

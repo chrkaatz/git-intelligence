@@ -60,7 +60,7 @@ describe('technicalDebt', () => {
         if (
           cmd === 'log' &&
           argsStr.includes('--numstat') &&
-          argsStr.includes('%H|%ad|%an|%ae|%s')
+          argsStr.includes('%H|%ad|%aN|%aE|%s')
         ) {
           return Promise.resolve(overrides.hugeCommits || '');
         }
@@ -73,7 +73,7 @@ describe('technicalDebt', () => {
         // WIP and quick fix commits (both use same log command, return combined)
         if (
           cmd === 'log' &&
-          argsStr.includes('%H|%ad|%an|%ae|%s') &&
+          argsStr.includes('%H|%ad|%aN|%aE|%s') &&
           !argsStr.includes('--numstat') &&
           !argsStr.includes('-100')
         ) {

@@ -79,7 +79,7 @@ export async function getRiskAnalytics(
       'log',
       '--all',
       '--numstat',
-      '--pretty=format:%H|%ae|%ad',
+      '--pretty=format:%H|%aE|%ad',
       '--date=iso',
     ]);
 

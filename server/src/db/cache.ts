@@ -1,3 +1,6 @@
+import { createHash } from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { getDb } from './database.js';
 import { getLatestCommitHash } from '../git/utils.js';
 import type { DatabaseSchema } from './types.js';
@@ -29,8 +32,25 @@ interface CacheEntry {
 }
 
 /**
+ * The latest commit hash. If there is a .mailmap, a hash of it is added, because it changes the
+ * authors in every analysis, even before it is committed.
+ */
+async function getRepositoryVersion(repoPath: string): Promise<string | null> {
+  const commitHash = await getLatestCommitHash(repoPath);
+  if (!commitHash) {
+    return null;
+  }
+  try {
+    const mailmap = fs.readFileSync(path.join(repoPath, '.mailmap'));
+    return `${commitHash}:${createHash('sha256').update(mailmap).digest('hex')}`;
+  } catch {
+    return commitHash;
+  }
+}
+
+/**
  * Reads a value from a cache, and removes it when it is outdated.
- * It is valid as long as the repository has no new commits. maxAgeMs only counts when the
+ * It is valid as long as the repository has no new commits and the same .mailmap. maxAgeMs only counts when the
  * commit hash was not available, neither now nor when the value was cached.
  */
 async function readCache(
@@ -46,7 +66,7 @@ async function readCache(
     return null;
   }
 
-  const currentCommitHash = await getLatestCommitHash(repoPath);
+  const currentCommitHash = await getRepositoryVersion(repoPath);
   const isValid =
     currentCommitHash || cached.latestCommitHash
       ? currentCommitHash === cached.latestCommitHash
@@ -71,7 +91,7 @@ async function writeCache(
   value: Record<string, unknown>
 ): Promise<void> {
   const database = await getDb();
-  const latestCommitHash = await getLatestCommitHash(repoPath);
+  const latestCommitHash = await getRepositoryVersion(repoPath);
   const entry = {
     ...value,
     cachedAt: new Date().toISOString(),

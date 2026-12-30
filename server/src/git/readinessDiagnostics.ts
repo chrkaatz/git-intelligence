@@ -129,7 +129,7 @@ export async function getReadinessDiagnostics(
   const contributorsAndMonthsRaw = await git.raw([
     'log',
     '--no-merges',
-    '--pretty=format:%ad|%an',
+    '--pretty=format:%ad|%aN',
     '--date=iso',
   ]);
 

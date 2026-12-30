@@ -13,6 +13,8 @@
 - **Repository Evolution Time Window**
   - Added `sinceMonths` support to repository evolution endpoints.
   - Default evolution analysis now uses the last 12 months to reduce memory pressure; `sinceMonths=0` enables full history.
+- **`.mailmap` Support**
+  - All analyses combine the names and email addresses of a contributor as described in the repository's `.mailmap`. Before, only the dashboard did.
 - **Configurable Ports**
   - `PORT` sets the server port. With Docker Compose, `SERVER_PORT` and `CLIENT_PORT` set the host ports.
 

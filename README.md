@@ -297,6 +297,17 @@ docker compose -f docker-compose.yml -f docker-compose.ssh.yml -f docker-compose
    - Provide the absolute path to a local Git repository
    - The repository will be linked to your project
 
+### Combining the Identities of a Contributor
+
+People often commit with several names or email addresses. To count them as one contributor, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to the root of the repository, with the name and address to show first:
+
+```
+Ada Lovelace <ada@example.com> <ada@old-company.example>
+Ada Lovelace <ada@example.com> countess <home@example.org>
+```
+
+It works in every analysis, also before you commit it. You can use one file for all your repositories with `git config --global mailmap.file /path/to/mailmap`, but have to recalculate the analyses yourself after you change that file.
+
 ### Viewing Analytics
 
 - Navigate to different analytics views from the sidebar

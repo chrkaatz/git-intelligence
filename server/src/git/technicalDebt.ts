@@ -247,7 +247,7 @@ async function detectHugeCommits(repoPath: string, git: SimpleGit): Promise<Huge
     const logRaw = await git.raw([
       'log',
       '--all',
-      '--pretty=format:%H|%ad|%an|%ae|%s',
+      '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
       '--numstat',
     ]);
@@ -351,7 +351,7 @@ async function detectWipCommits(repoPath: string, git: SimpleGit): Promise<WipCo
     const logRaw = await git.raw([
       'log',
       '--all',
-      '--pretty=format:%H|%ad|%an|%ae|%s',
+      '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
     ]);
 
@@ -400,7 +400,7 @@ async function detectQuickFixCommits(repoPath: string, git: SimpleGit): Promise<
     const logRaw = await git.raw([
       'log',
       '--all',
-      '--pretty=format:%H|%ad|%an|%ae|%s',
+      '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
     ]);
 

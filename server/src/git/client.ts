@@ -33,6 +33,10 @@ const ALLOWED_ENVIRONMENT = [
   'SSH_ASKPASS',
 ];
 
+/**
+ * Every git command has to go through this. To read authors in a log, use %aN and %aE instead of
+ * %an and %ae, as these apply the .mailmap of the repository.
+ */
 export function createGit(repoPath: string): SimpleGit {
   const abort = abortContext.getStore();
   return simpleGit(repoPath, {

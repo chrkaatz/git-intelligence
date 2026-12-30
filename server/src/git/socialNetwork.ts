@@ -73,7 +73,7 @@ export async function getSocialNetworkAnalysis(
       'log',
       '--all',
       '--numstat',
-      '--pretty=format:%H|%an|%ae|%ad',
+      '--pretty=format:%H|%aN|%aE|%ad',
       '--date=iso',
     ]);
 
@@ -511,7 +511,7 @@ export async function getCrossRepoSocialNetworkAnalysis(
         'log',
         '--all',
         '--numstat',
-        '--pretty=format:%H|%an|%ae|%ad',
+        '--pretty=format:%H|%aN|%aE|%ad',
         '--date=iso',
       ]);
 

@@ -70,7 +70,7 @@ export async function getBusFactorAndOwnership(
       'log',
       '--all',
       '--numstat',
-      '--pretty=format:%H|%an|%ae|%ad',
+      '--pretty=format:%H|%aN|%aE|%ad',
       '--date=iso',
     ]);
 
