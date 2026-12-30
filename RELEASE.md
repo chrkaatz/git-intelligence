@@ -28,6 +28,7 @@
 - Updated the dependencies, including major versions of simple-git, adm-zip, uuid and Vitest.
 - Replaced ESLint and Prettier with Biome, configured in one root `biome.jsonc`.
 - Updated to TypeScript 7. The server dev script now uses tsx instead of nodemon with ts-node.
+- Updated to lowdb 8. The database is now `db.jsonl`, and saving adds a line instead of writing the whole file. The data of an existing `db.json` is copied on the first start, and that file is kept.
 
 ---
 

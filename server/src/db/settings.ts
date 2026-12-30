@@ -11,13 +11,14 @@ export async function getOllamaSettings(): Promise<OllamaSettings> {
 
   // Return settings if they exist, otherwise return defaults
   if (database.data.ollamaSettings) {
-    return database.data.ollamaSettings;
+    return { ...database.data.ollamaSettings };
   }
 
   // If settings don't exist, initialize with defaults and save
-  const defaultSettings = defaultData.ollamaSettings!;
-  database.data.ollamaSettings = defaultSettings;
-  await database.write();
+  const defaultSettings = { ...defaultData.ollamaSettings! };
+  database.update((draft) => {
+    draft.ollamaSettings = defaultSettings;
+  });
 
   return defaultSettings;
 }
@@ -74,8 +75,9 @@ export async function updateOllamaSettings(
   }
 
   // Update settings
-  database.data.ollamaSettings = updatedSettings;
-  await database.write();
+  database.update((draft) => {
+    draft.ollamaSettings = updatedSettings;
+  });
 
   return updatedSettings;
 }

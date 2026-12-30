@@ -124,7 +124,7 @@ git-intelligence/
 - **Framework**: Express
 - **Language**: TypeScript
 - **Git Operations**: simple-git
-- **Database**: LowDB (JSON-based with schema versioning)
+- **Database**: LowDB (JSONL file with schema versioning)
 - **File Upload**: multer
 - **ZIP Handling**: adm-zip
 - **Testing**: Vitest
@@ -345,12 +345,13 @@ cd server && npm run test:coverage
 ### Environment Variables
 
 - Frontend API base URL: `VITE_API_BASE_URL` (default: `http://localhost:3001`)
-- Server DB path: `DB_FILE_PATH` (default: `<server cwd>/db.json`)
+- Server DB path: `DB_FILE_PATH` (default: `<server cwd>/db.jsonl`)
 - Server upload directory: `UPLOAD_DIR` (default: `<server cwd>/uploads/`)
 
 ### Database
 
-- Database file: `server/db.json`
+- Database file: `server/db.jsonl`. Only one server can use it at a time
+- The data of an older `db.json` in the same folder is copied on the first start. That file is kept, but no longer used
 - Automatic schema migrations from older versions
 - Cache stored in database for faster subsequent analyses
 

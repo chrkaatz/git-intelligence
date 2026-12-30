@@ -71,8 +71,8 @@ git-intelligence/
 - **File Upload**: multer 2.0.2
 - **ZIP Handling**: adm-zip 0.7
 - **CORS**: cors 2.8.5
-- **Persistence**: LowDB 7 (JSON file-based database with schema versioning)
-- **Database File**: `server/db.json` (replaces `projects.json`)
+- **Persistence**: LowDB 8 (JSONL file, one line per change, with schema versioning)
+- **Database File**: `server/db.jsonl` (an older `db.json` or `projects.json` is copied into it on the first start)
 - **Dev Server**: tsx (watch mode)
 - **Testing**: Vitest 5 with coverage support
 - **UUID**: uuid 14 for generating IDs
@@ -196,7 +196,7 @@ src/
 
 ### Data Storage
 
-- **Database**: `server/db.json` - LowDB JSON database with schema versioning
+- **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. Return copies of the data, not the data itself
   - **Schema Version**: Currently v7 (older versions are migrated automatically). Cached results stay valid until new commits, so a fix to an analysis needs a migration that drops its cache
   - **Structure**:
     - `projects`: Array of project objects (id, name, description, timestamps)
@@ -329,7 +329,7 @@ src/
      - Context-aware prompts based on analysis type
 
 4. **Data Persistence** (`server/src/db/`)
-   - **LowDB** (JSON file-based database) with schema versioning
+   - **LowDB** (JSONL file) with schema versioning
    - **database.ts**: Database initialization, migrations, schema management
    - **projects.ts**: Project CRUD operations (UUID-based IDs)
    - **repositories.ts**: Repository CRUD operations (linked to projects)
@@ -610,7 +610,7 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
 - Backend hardcoded to port 3001 in `server/src/index.ts`
 - Frontend API base URL configurable via `VITE_API_BASE_URL` in `client/src/api.ts`
 - Optional server storage paths:
-  - `DB_FILE_PATH` for LowDB JSON file location
+  - `DB_FILE_PATH` for LowDB file location (a `.json` path is read as `.jsonl`)
   - `UPLOAD_DIR` for upload/extraction directory location
 
 ### Dark Mode

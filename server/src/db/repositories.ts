@@ -7,14 +7,11 @@ import type { Repository } from './types.js';
 
 export async function getRepositories(projectId?: string): Promise<Repository[]> {
   const database = await getDb();
-  let repositories: Repository[];
-  if (projectId) {
-    repositories = database.data.repositories.filter((r) => r.projectId === projectId);
-  } else {
-    repositories = database.data.repositories;
-  }
+  const repositories = database.data.repositories
+    .filter((r) => !projectId || r.projectId === projectId)
+    .map((r) => ({ ...r }));
   // Sort by order (lower numbers first), then by createdAt for repositories without order
-  return [...repositories].sort((a, b) => {
+  return repositories.sort((a, b) => {
     const orderA = a.order ?? Infinity;
     const orderB = b.order ?? Infinity;
     if (orderA !== orderB) {
@@ -29,7 +26,8 @@ export async function getRepositories(projectId?: string): Promise<Repository[]>
 
 export async function getRepository(id: string): Promise<Repository | null> {
   const database = await getDb();
-  return database.data.repositories.find((r) => r.id === id) || null;
+  const repository = database.data.repositories.find((r) => r.id === id);
+  return repository ? { ...repository } : null;
 }
 
 export async function addRepository(
@@ -56,13 +54,14 @@ export async function addRepository(
         name: repoName,
         updatedAt: new Date().toISOString(),
       };
-      database.data.repositories = database.data.repositories.map((r) =>
-        r.id === existingByPath.id ? updatedRepo : r
-      );
-      await database.write();
+      database.update((draft) => {
+        draft.repositories = draft.repositories.map((r) =>
+          r.id === updatedRepo.id ? updatedRepo : r
+        );
+      });
       return updatedRepo;
     } else {
-      return existingByPath;
+      return { ...existingByPath };
     }
   }
 
@@ -83,9 +82,9 @@ export async function addRepository(
     updatedAt: new Date().toISOString(),
   };
 
-  repositories.push(newRepository);
-  database.data.repositories = repositories;
-  await database.write();
+  database.update((draft) => {
+    draft.repositories.push(newRepository);
+  });
   return newRepository;
 }
 
@@ -96,31 +95,30 @@ export async function reorderRepositories(
   const database = await getDb();
 
   // Update order for each repository based on its position in the array
-  repositoryIds.forEach((repositoryId, index) => {
-    const repository = database.data.repositories.find(
-      (r) => r.id === repositoryId && r.projectId === projectId
-    );
-    if (repository) {
-      repository.order = index;
-      repository.updatedAt = new Date().toISOString();
-    }
+  database.update((draft) => {
+    repositoryIds.forEach((repositoryId, index) => {
+      const repository = draft.repositories.find(
+        (r) => r.id === repositoryId && r.projectId === projectId
+      );
+      if (repository) {
+        repository.order = index;
+        repository.updatedAt = new Date().toISOString();
+      }
+    });
   });
-
-  await database.write();
 }
 
 export async function removeRepository(id: string): Promise<void> {
   const database = await getDb();
-  const repository = database.data.repositories.find((r) => r.id === id);
+  const repository = await getRepository(id);
 
   if (repository) {
     // Delete uploaded folder if this is an uploaded repository
     deleteUploadedFolder(repository.path);
 
-    // Remove from repositories
-    database.data.repositories = database.data.repositories.filter((r) => r.id !== id);
-    // Clear cache for this repository
+    database.update((draft) => {
+      draft.repositories = draft.repositories.filter((r) => r.id !== id);
+    });
     await clearCache(repository.path);
-    await database.write();
   }
 }

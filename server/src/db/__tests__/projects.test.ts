@@ -55,8 +55,9 @@ describe('projects', () => {
         updatedAt: '2024-01-02T00:00:00.000Z',
       };
 
-      testDb.data.projects = [project1, project2];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [project1, project2];
+      });
 
       const projects = await getProjects();
       expect(projects).toHaveLength(2);
@@ -80,8 +81,9 @@ describe('projects', () => {
         updatedAt: '2024-01-01T00:00:00.000Z',
       };
 
-      testDb.data.projects = [project];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [project];
+      });
 
       const result = await getProject('1');
       expect(result).toEqual(project);
@@ -90,8 +92,9 @@ describe('projects', () => {
 
   describe('addProject', () => {
     it('should create a new project with required fields', async () => {
-      testDb.data.projects = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [];
+      });
 
       const project = await addProject('New Project');
 
@@ -108,8 +111,9 @@ describe('projects', () => {
     });
 
     it('should create a new project with description', async () => {
-      testDb.data.projects = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [];
+      });
 
       const project = await addProject('New Project', 'Project description');
 
@@ -123,8 +127,9 @@ describe('projects', () => {
     });
 
     it('should return existing project if name already exists', async () => {
-      testDb.data.projects = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [];
+      });
 
       const existing = await addProject('Existing Project');
       const duplicate = await addProject('Existing Project');
@@ -138,16 +143,18 @@ describe('projects', () => {
 
   describe('updateProject', () => {
     it('should return null when project does not exist', async () => {
-      testDb.data.projects = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [];
+      });
 
       const result = await updateProject('non-existent', { name: 'Updated' });
       expect(result).toBeNull();
     });
 
     it('should update project name', async () => {
-      testDb.data.projects = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [];
+      });
 
       const project = await addProject('Original Name');
       // Wait a bit to ensure updatedAt is different
@@ -194,9 +201,10 @@ describe('projects', () => {
 
   describe('removeProject', () => {
     it('should remove project and its repositories', async () => {
-      testDb.data.projects = [];
-      testDb.data.repositories = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [];
+        draft.repositories = [];
+      });
 
       const project = await addProject('Test Project');
 
@@ -209,8 +217,10 @@ describe('projects', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.repositories.push(repo);
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.repositories.push(repo);
+      });
 
       await removeProject(project.id);
 
@@ -232,18 +242,20 @@ describe('projects', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.repositories.push(repo);
-      testDb.data.analysisCache['/test/repo'] = {
-        stats: { test: 'stats' },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-      };
-      testDb.data.codebaseHealthCache['/test/repo'] = {
-        health: { test: 'health' },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-      };
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.repositories.push(repo);
+        draft.analysisCache['/test/repo'] = {
+          stats: { test: 'stats' },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+        };
+        draft.codebaseHealthCache['/test/repo'] = {
+          health: { test: 'health' },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+        };
+      });
 
       await removeProject(project.id);
 
@@ -272,8 +284,10 @@ describe('projects', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.repositories.push(uploadedRepo, localRepo);
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.repositories.push(uploadedRepo, localRepo);
+      });
 
       await removeProject(project.id);
 
@@ -316,8 +330,10 @@ describe('projects', () => {
           updatedAt: new Date().toISOString(),
         },
       ];
-      testDb.data.repositories.push(...repos);
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.repositories.push(...repos);
+      });
 
       await removeProject(project.id);
 

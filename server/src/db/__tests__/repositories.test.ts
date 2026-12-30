@@ -53,8 +53,10 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects.push(project1, project2);
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects.push(project1, project2);
+      });
 
       const repo1 = await addRepository(project1.id, '/repo1', 'Repo 1');
       const repo2 = await addRepository(project2.id, '/repo2', 'Repo 2');
@@ -79,8 +81,10 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects.push(project1, project2);
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects.push(project1, project2);
+      });
 
       const repo1 = await addRepository(project1.id, '/repo1', 'Repo 1');
       const repo2 = await addRepository(project2.id, '/repo2', 'Repo 2');
@@ -105,8 +109,10 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects.push(project);
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects.push(project);
+      });
 
       const created = await addRepository(project.id, '/test/repo', 'Test Repo');
 
@@ -124,9 +130,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const repo = await addRepository(project.id, '/test/repo');
 
@@ -148,9 +156,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const repo = await addRepository(project.id, '/test/repo', 'Custom Name');
 
@@ -169,9 +179,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const existing = await addRepository(project.id, '/test/repo', 'Original Name');
       const duplicate = await addRepository(project.id, '/test/repo', 'New Name', false);
@@ -197,9 +209,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project1, project2];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project1, project2];
+        draft.repositories = [];
+      });
 
       const existing = await addRepository(project1.id, '/test/repo', 'Original Name');
       // Wait a bit to ensure updatedAt is different
@@ -223,9 +237,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const repo1 = await addRepository(project.id, '/path/to/repo', 'Repo 1');
       const repo2 = await addRepository(project.id, 'C:\\path\\to\\repo', 'Repo 2');
@@ -247,26 +263,29 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      testDb.data.analysisCache = {};
-      testDb.data.codebaseHealthCache = {};
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+        draft.analysisCache = {};
+        draft.codebaseHealthCache = {};
+      });
 
       const repo = await addRepository(project.id, '/test/repo', 'Test Repo');
 
-      // Add cache entries directly to testDb
-      testDb.data.analysisCache['/test/repo'] = {
-        stats: { test: 'stats' },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-      };
-      testDb.data.codebaseHealthCache['/test/repo'] = {
-        health: { test: 'health' },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-      };
-      await testDb.write();
+      testDb.update((draft) => {
+        // Add cache entries directly to testDb
+        draft.analysisCache['/test/repo'] = {
+          stats: { test: 'stats' },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+        };
+        draft.codebaseHealthCache['/test/repo'] = {
+          health: { test: 'health' },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+        };
+      });
 
       await removeRepository(repo.id);
 
@@ -278,8 +297,9 @@ describe('repositories', () => {
     });
 
     it('should not throw when removing non-existent repository', async () => {
-      testDb.data.repositories = [];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.repositories = [];
+      });
 
       await expect(removeRepository('non-existent')).resolves.not.toThrow();
     });
@@ -292,9 +312,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const repo1 = await addRepository(project.id, '/repo1', 'Repo 1');
       const repo2 = await addRepository(project.id, '/repo2', 'Repo 2');
@@ -314,9 +336,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const uploadedRepoPath = '/test/server/uploads/abc123_extracted';
       const repo = await addRepository(project.id, uploadedRepoPath, 'Uploaded Repo');
@@ -335,9 +359,11 @@ describe('repositories', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      testDb.data.projects = [project];
-      testDb.data.repositories = [];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+        draft.repositories = [];
+      });
 
       const localRepoPath = '/home/user/local-repo';
       const repo = await addRepository(project.id, localRepoPath, 'Local Repo');

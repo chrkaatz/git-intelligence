@@ -141,7 +141,8 @@ vite.config.ts.timestamp-*
 
 server/uploads/
 server/db.json
-server/.db.json.tmp
+server/db.jsonl
+server/db.jsonl.tmp
 server/projects.json
 
 **/.tanstack/

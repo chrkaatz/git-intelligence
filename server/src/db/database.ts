@@ -1,13 +1,17 @@
-import { Low } from 'lowdb';
-import { JSONFile } from 'lowdb/node';
+import { open, type Db } from 'lowdb';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
 import type { DatabaseSchema, Project, Repository, OllamaSettings } from './types.js';
 
-const DB_FILE = process.env.DB_FILE_PATH
-  ? path.resolve(process.env.DB_FILE_PATH)
-  : path.join(process.cwd(), 'db.json');
+export type Database = Db<DatabaseSchema>;
+
+// lowdb only accepts .jsonl files. Setups from before version 8 have a DB_FILE_PATH that ends
+// in .json: they get a file with the same name next to it.
+function getDbFile(): string {
+  const { dir, name } = path.parse(path.resolve(process.env.DB_FILE_PATH || 'db.jsonl'));
+  return path.join(dir, `${name}.jsonl`);
+}
 
 // Default Ollama settings
 const defaultOllamaSettings: OllamaSettings = {
@@ -35,301 +39,136 @@ export const defaultData: DatabaseSchema = {
   schemaVersion: 7, // Current schema version
 };
 
-// Initialize database
-let db: Low<DatabaseSchema> | null = null;
+let db: Database | null = null;
 
-export async function getDb(): Promise<Low<DatabaseSchema>> {
-  if (db) {
-    return db;
+export async function getDb(): Promise<Database> {
+  if (!db) {
+    const dbFile = getDbFile();
+    fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+    const database = open(dbFile, fs.existsSync(dbFile) ? defaultData : readInitialData(dbFile));
+    database.update(migrate);
+    db = database;
   }
-
-  const dbDirectory = path.dirname(DB_FILE);
-  const mkdirSync = (fs as unknown as { mkdirSync?: typeof fs.mkdirSync }).mkdirSync;
-  if (!fs.existsSync(dbDirectory) && typeof mkdirSync === 'function') {
-    mkdirSync(dbDirectory, { recursive: true });
-  }
-
-  // Ensure database file exists
-  if (!fs.existsSync(DB_FILE)) {
-    // Try to migrate from old projects.json if it exists
-    const oldDbFile = path.join(dbDirectory, 'projects.json');
-    if (fs.existsSync(oldDbFile)) {
-      try {
-        const oldData = JSON.parse(fs.readFileSync(oldDbFile, 'utf-8'));
-        // Migrate old structure (repositories as projects) to new structure
-        const defaultProject: Project = {
-          id: uuidv4(),
-          name: 'Default Project',
-          description: 'Migrated from old structure',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        const repositories: Repository[] = oldData.map((p: any) => ({
-          id: p.id || uuidv4(),
-          projectId: defaultProject.id,
-          path: p.path,
-          name: p.name || path.basename(p.path),
-          createdAt: p.createdAt || new Date().toISOString(),
-          updatedAt: p.updatedAt || new Date().toISOString(),
-        }));
-        const migratedData: DatabaseSchema = {
-          projects: [defaultProject],
-          repositories,
-          analysisCache: {},
-          codebaseHealthCache: {},
-          technicalDebtCache: {},
-          developerAnalyticsCache: {},
-          riskAnalyticsCache: {},
-          busFactorCache: {},
-          repositoryEvolutionCache: {},
-          socialNetworkAnalysisCache: {},
-          readinessDiagnosticsCache: {},
-          ollamaSettings: defaultOllamaSettings,
-          schemaVersion: 2,
-        };
-        fs.writeFileSync(DB_FILE, JSON.stringify(migratedData, null, 2));
-        console.log('Migrated projects.json to db.json with new schema');
-      } catch (error) {
-        console.error('Failed to migrate projects.json:', error);
-        fs.writeFileSync(DB_FILE, JSON.stringify(defaultData, null, 2));
-      }
-    } else {
-      fs.writeFileSync(DB_FILE, JSON.stringify(defaultData, null, 2));
-    }
-  }
-
-  const adapter = new JSONFile<DatabaseSchema>(DB_FILE);
-  db = new Low(adapter, defaultData);
-  await db.read();
-
-  // Ensure structure exists
-  if (!db.data) {
-    db.data = defaultData;
-    await db.write();
-  }
-
-  // Migrate existing data if schema version is old
-  if (!db.data.schemaVersion || db.data.schemaVersion < 2) {
-    await migrateToSchemaV2(db);
-  }
-
-  // Migrate to schema version 3 (add order field to projects)
-  if (!db.data.schemaVersion || db.data.schemaVersion < 3) {
-    await migrateToSchemaV3(db);
-  }
-
-  // Migrate to schema version 4 (add order field to repositories)
-  if (!db.data.schemaVersion || db.data.schemaVersion < 4) {
-    await migrateToSchemaV4(db);
-  }
-
-  // Migrate to schema version 5 (add Ollama settings)
-  if (!db.data.schemaVersion || db.data.schemaVersion < 5) {
-    await migrateToSchemaV5(db);
-  }
-
-  // Migrate to schema version 6 (readiness diagnostics cache)
-  if (!db.data.schemaVersion || db.data.schemaVersion < 6) {
-    await migrateToSchemaV6(db);
-  }
-
-  // Migrate to schema version 7 (drop results with wrong activity times and file types)
-  if (!db.data.schemaVersion || db.data.schemaVersion < 7) {
-    await migrateToSchemaV7(db);
-  }
-
-  if (!db.data.projects) {
-    db.data.projects = [];
-  }
-
-  if (!db.data.repositories) {
-    db.data.repositories = [];
-  }
-
-  if (!db.data.analysisCache) {
-    db.data.analysisCache = {};
-  }
-
-  if (!db.data.codebaseHealthCache) {
-    db.data.codebaseHealthCache = {};
-  }
-
-  if (!db.data.technicalDebtCache) {
-    db.data.technicalDebtCache = {};
-  }
-
-  if (!db.data.developerAnalyticsCache) {
-    db.data.developerAnalyticsCache = {};
-  }
-
-  if (!db.data.riskAnalyticsCache) {
-    db.data.riskAnalyticsCache = {};
-  }
-
-  if (!db.data.busFactorCache) {
-    db.data.busFactorCache = {};
-  }
-
-  if (!db.data.aiInsightsCache) {
-    db.data.aiInsightsCache = {};
-  }
-
-  if (!db.data.repositoryEvolutionCache) {
-    db.data.repositoryEvolutionCache = {};
-  }
-
-  if (!db.data.socialNetworkAnalysisCache) {
-    db.data.socialNetworkAnalysisCache = {};
-  }
-
-  if (!db.data.readinessDiagnosticsCache) {
-    db.data.readinessDiagnosticsCache = {};
-  }
-
-  if (!db.data.ollamaSettings) {
-    db.data.ollamaSettings = defaultOllamaSettings;
-    await db.write();
-  }
-
   return db;
 }
 
-// Migration function to convert old schema (projects as repositories) to new schema
-export async function migrateToSchemaV2(db: Low<DatabaseSchema>): Promise<void> {
-  console.log('Migrating database to schema version 2...');
+/**
+ * Data for a new database file: that of an older version if there is any.
+ * The older file stays as it is.
+ */
+function readInitialData(dbFile: string): DatabaseSchema {
+  // Not caught if it can't be read: starting empty would look like the data is lost
+  const jsonFile = dbFile.replace(/\.jsonl$/, '.json');
+  if (fs.existsSync(jsonFile)) {
+    const data = JSON.parse(fs.readFileSync(jsonFile, 'utf-8'));
+    console.log(`Copied ${jsonFile} to ${dbFile}. The old file is no longer used.`);
+    return data;
+  }
 
-  // If we have old "projects" that are actually repositories
-  if (db.data.projects && db.data.projects.length > 0) {
-    const oldProjects = db.data.projects as any[];
-
-    // Check if any project has a "path" field (old schema)
-    const hasOldSchema = oldProjects.some((p: any) => p.path);
-
-    if (hasOldSchema) {
-      // Create a default project
-      const defaultProject: Project = {
-        id: uuidv4(),
-        name: 'Default Project',
-        description: 'Migrated from old structure',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      // Convert old projects to repositories
-      const repositories: Repository[] = oldProjects.map((p: any) => ({
-        id: p.id || uuidv4(),
-        projectId: defaultProject.id,
-        path: p.path,
-        name: p.name || path.basename(p.path),
-        createdAt: p.createdAt || new Date().toISOString(),
-        updatedAt: p.updatedAt || new Date().toISOString(),
-      }));
-
-      // Update database
-      db.data.projects = [defaultProject];
-      db.data.repositories = repositories;
-      db.data.schemaVersion = 2;
-
-      await db.write();
-      console.log(`Migrated ${repositories.length} repositories to new schema`);
+  // The first version stored repositories as projects
+  const projectsFile = path.join(path.dirname(dbFile), 'projects.json');
+  if (fs.existsSync(projectsFile)) {
+    try {
+      const projects = JSON.parse(fs.readFileSync(projectsFile, 'utf-8'));
+      const data = { ...defaultData, projects, schemaVersion: undefined };
+      migrateToSchemaV2(data);
+      console.log(`Migrated ${projectsFile} to ${dbFile}`);
+      return data;
+    } catch (error) {
+      console.error('Failed to migrate projects.json:', error);
     }
   }
 
-  // Ensure schema version is set
-  if (!db.data.schemaVersion) {
-    db.data.schemaVersion = 2;
-    await db.write();
-  }
+  return defaultData;
 }
 
-// Migration function to add order field to projects
-export async function migrateToSchemaV3(db: Low<DatabaseSchema>): Promise<void> {
-  console.log('Migrating database to schema version 3 (adding project order)...');
-
-  if (db.data.projects && db.data.projects.length > 0) {
-    // Set order for existing projects based on their current index
-    db.data.projects = db.data.projects.map((project, index) => ({
-      ...project,
-      order: project.order ?? index,
-    }));
-
-    db.data.schemaVersion = 3;
-    await db.write();
-    console.log(`Set order for ${db.data.projects.length} projects`);
-  } else {
-    db.data.schemaVersion = 3;
-    await db.write();
-  }
-}
-
-// Migration function to add order field to repositories
-export async function migrateToSchemaV4(db: Low<DatabaseSchema>): Promise<void> {
-  console.log('Migrating database to schema version 4 (adding repository order)...');
-
-  if (db.data.repositories && db.data.repositories.length > 0) {
-    // Group repositories by projectId and set order within each project
-    const projectGroups = new Map<string, Repository[]>();
-    db.data.repositories.forEach((repo) => {
-      const repos = projectGroups.get(repo.projectId) || [];
-      repos.push(repo);
-      projectGroups.set(repo.projectId, repos);
-    });
-
-    // Set order for repositories within each project
-    projectGroups.forEach((repos, projectId) => {
-      repos.forEach((repo, index) => {
-        repo.order = repo.order ?? index;
-      });
-    });
-
-    db.data.schemaVersion = 4;
-    await db.write();
-    console.log(`Set order for ${db.data.repositories.length} repositories`);
-  } else {
-    db.data.schemaVersion = 4;
-    await db.write();
-  }
-}
-
-// Migration function to add Ollama settings
-export async function migrateToSchemaV5(db: Low<DatabaseSchema>): Promise<void> {
-  console.log('Migrating database to schema version 5 (adding Ollama settings)...');
-
-  // Initialize Ollama settings with defaults if they don't exist
-  if (!db.data.ollamaSettings) {
-    db.data.ollamaSettings = defaultOllamaSettings;
+function migrate(data: DatabaseSchema): void {
+  const migrations: [number, (data: DatabaseSchema) => void][] = [
+    [2, migrateToSchemaV2],
+    [3, migrateToSchemaV3],
+    [4, migrateToSchemaV4],
+    [5, migrateToSchemaV5],
+    [6, migrateToSchemaV6],
+    [7, migrateToSchemaV7],
+  ];
+  for (const [version, migrateToVersion] of migrations) {
+    if (!data.schemaVersion || data.schemaVersion < version) {
+      console.log(`Migrating database to schema version ${version}...`);
+      migrateToVersion(data);
+      data.schemaVersion = version;
+    }
   }
 
-  db.data.schemaVersion = 5;
-  await db.write();
-  console.log('Added Ollama settings to database');
+  // Ensure structure exists
+  data.projects ??= [];
+  data.repositories ??= [];
+  data.analysisCache ??= {};
+  data.codebaseHealthCache ??= {};
+  data.ollamaSettings ??= defaultOllamaSettings;
 }
 
-export async function migrateToSchemaV6(db: Low<DatabaseSchema>): Promise<void> {
-  console.log('Migrating database to schema version 6 (readiness diagnostics cache)...');
-
-  if (!db.data.readinessDiagnosticsCache) {
-    db.data.readinessDiagnosticsCache = {};
+// Convert old schema (projects as repositories) to new schema
+export function migrateToSchemaV2(data: DatabaseSchema): void {
+  const oldProjects = (data.projects ?? []) as (Project & Partial<Repository>)[];
+  if (!oldProjects.some((p) => p.path)) {
+    return;
   }
 
-  db.data.schemaVersion = 6;
-  await db.write();
-  console.log('Initialized readiness diagnostics cache');
+  const now = new Date().toISOString();
+  const defaultProject: Project = {
+    id: uuidv4(),
+    name: 'Default Project',
+    description: 'Migrated from old structure',
+    createdAt: now,
+    updatedAt: now,
+  };
+  data.repositories = oldProjects.map((p) => ({
+    id: p.id || uuidv4(),
+    projectId: defaultProject.id,
+    path: p.path!,
+    name: p.name || path.basename(p.path!),
+    createdAt: p.createdAt || now,
+    updatedAt: p.updatedAt || now,
+  }));
+  data.projects = [defaultProject];
 }
 
-// Cached results stay valid until a repository has new commits, so a fix to an analysis
-// only shows after its cached results are dropped
-export async function migrateToSchemaV7(db: Low<DatabaseSchema>): Promise<void> {
-  console.log('Migrating database to schema version 7 (recalculating statistics)...');
+// Add order field to projects
+export function migrateToSchemaV3(data: DatabaseSchema): void {
+  data.projects?.forEach((project, index) => {
+    project.order ??= index;
+  });
+}
 
-  db.data.analysisCache = {};
-  db.data.developerAnalyticsCache = {};
+// Add order field to repositories, counted within each project
+export function migrateToSchemaV4(data: DatabaseSchema): void {
+  const counts = new Map<string, number>();
+  data.repositories?.forEach((repository) => {
+    const index = counts.get(repository.projectId) ?? 0;
+    repository.order ??= index;
+    counts.set(repository.projectId, index + 1);
+  });
+}
 
-  db.data.schemaVersion = 7;
-  await db.write();
+// Add Ollama settings
+export function migrateToSchemaV5(data: DatabaseSchema): void {
+  data.ollamaSettings ??= defaultOllamaSettings;
+}
+
+// Add readiness diagnostics cache
+export function migrateToSchemaV6(data: DatabaseSchema): void {
+  data.readinessDiagnosticsCache ??= {};
+}
+
+// Drop results with wrong activity times and file types. Cached results stay valid until a
+// repository has new commits, so a fix to an analysis only shows after its cache is dropped.
+export function migrateToSchemaV7(data: DatabaseSchema): void {
+  data.analysisCache = {};
+  data.developerAnalyticsCache = {};
 }
 
 // Reset database instance (useful for testing)
 export function resetDb(): void {
+  db?.close();
   db = null;
 }

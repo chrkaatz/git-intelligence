@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { removeRepositoryCache } from './cache.js';
 import { getDb } from './database.js';
 import { deleteUploadedFolder } from './fileUtils.js';
 import type { Project } from './types.js';
@@ -6,22 +7,25 @@ import type { Project } from './types.js';
 export async function getProjects(): Promise<Project[]> {
   const database = await getDb();
   // Sort by order (lower numbers first), then by createdAt for projects without order
-  return [...database.data.projects].sort((a, b) => {
-    const orderA = a.order ?? Infinity;
-    const orderB = b.order ?? Infinity;
-    if (orderA !== orderB) {
-      return orderA - orderB;
-    }
-    // If order is the same, sort by createdAt
-    const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    return dateA - dateB;
-  });
+  return database.data.projects
+    .map((p) => ({ ...p }))
+    .sort((a, b) => {
+      const orderA = a.order ?? Infinity;
+      const orderB = b.order ?? Infinity;
+      if (orderA !== orderB) {
+        return orderA - orderB;
+      }
+      // If order is the same, sort by createdAt
+      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return dateA - dateB;
+    });
 }
 
 export async function getProject(id: string): Promise<Project | null> {
   const database = await getDb();
-  return database.data.projects.find((p) => p.id === id) || null;
+  const project = database.data.projects.find((p) => p.id === id);
+  return project ? { ...project } : null;
 }
 
 export async function addProject(name: string, description?: string): Promise<Project> {
@@ -31,7 +35,7 @@ export async function addProject(name: string, description?: string): Promise<Pr
   // Check if project with same name exists
   const existing = projects.find((p) => p.name === name);
   if (existing) {
-    return existing;
+    return { ...existing };
   }
 
   // Set order to be after the last project
@@ -46,9 +50,9 @@ export async function addProject(name: string, description?: string): Promise<Pr
     updatedAt: new Date().toISOString(),
   };
 
-  projects.push(newProject);
-  database.data.projects = projects;
-  await database.write();
+  database.update((draft) => {
+    draft.projects.push(newProject);
+  });
   return newProject;
 }
 
@@ -69,8 +73,9 @@ export async function updateProject(
     updatedAt: new Date().toISOString(),
   };
 
-  database.data.projects = database.data.projects.map((p) => (p.id === id ? updatedProject : p));
-  await database.write();
+  database.update((draft) => {
+    draft.projects = draft.projects.map((p) => (p.id === id ? updatedProject : p));
+  });
   return updatedProject;
 }
 
@@ -78,33 +83,30 @@ export async function reorderProjects(projectIds: string[]): Promise<void> {
   const database = await getDb();
 
   // Update order for each project based on its position in the array
-  projectIds.forEach((projectId, index) => {
-    const project = database.data.projects.find((p) => p.id === projectId);
-    if (project) {
-      project.order = index;
-      project.updatedAt = new Date().toISOString();
-    }
+  database.update((draft) => {
+    projectIds.forEach((projectId, index) => {
+      const project = draft.projects.find((p) => p.id === projectId);
+      if (project) {
+        project.order = index;
+        project.updatedAt = new Date().toISOString();
+      }
+    });
   });
-
-  await database.write();
 }
 
 export async function removeProject(id: string): Promise<void> {
   const database = await getDb();
 
-  // Remove project
-  database.data.projects = database.data.projects.filter((p) => p.id !== id);
+  const repoPaths = database.data.repositories.filter((r) => r.projectId === id).map((r) => r.path);
 
-  // Remove all repositories in this project
-  const reposToRemove = database.data.repositories.filter((r) => r.projectId === id);
-  reposToRemove.forEach((repo) => {
-    // Delete uploaded folder if this is an uploaded repository
-    deleteUploadedFolder(repo.path);
+  // Only deletes the folders of uploaded repositories
+  repoPaths.forEach((repoPath) => deleteUploadedFolder(repoPath));
 
-    delete database.data.analysisCache[repo.path];
-    delete database.data.codebaseHealthCache[repo.path];
+  database.update((draft) => {
+    draft.projects = draft.projects.filter((p) => p.id !== id);
+    draft.repositories = draft.repositories.filter((r) => r.projectId !== id);
+    for (const repoPath of repoPaths) {
+      removeRepositoryCache(draft, repoPath);
+    }
   });
-  database.data.repositories = database.data.repositories.filter((r) => r.projectId !== id);
-
-  await database.write();
 }

@@ -112,13 +112,14 @@ describe('cache', () => {
     it('should invalidate old cache without commit hash', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      db.data.analysisCache['/test/repo'] = {
-        stats: { commits: 100 },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.analysisCache['/test/repo'] = {
+          stats: { commits: 100 },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       // Should invalidate old cache format
       mockGetLatestCommitHash.mockResolvedValue('abc123def456');
@@ -141,13 +142,14 @@ describe('cache', () => {
     it('should use time-based expiration when commit hash was never cached', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      db.data.analysisCache['/test/repo'] = {
-        stats: { commits: 100 },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.analysisCache['/test/repo'] = {
+          stats: { commits: 100 },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       mockGetLatestCommitHash.mockResolvedValue(null);
 
@@ -328,16 +330,14 @@ describe('cache', () => {
     it('should use time-based expiration when commit hash was never cached', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      if (!db.data.technicalDebtCache) {
-        db.data.technicalDebtCache = {};
-      }
-      db.data.technicalDebtCache['/test/repo'] = {
-        indicators: { debtScore: 75 },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.technicalDebtCache!['/test/repo'] = {
+          indicators: { debtScore: 75 },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       mockGetLatestCommitHash.mockResolvedValue(null);
 
@@ -403,16 +403,14 @@ describe('cache', () => {
     it('should use time-based expiration when commit hash was never cached', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      if (!db.data.riskAnalyticsCache) {
-        db.data.riskAnalyticsCache = {};
-      }
-      db.data.riskAnalyticsCache['/test/repo'] = {
-        analytics: { highRiskHotspots: [] },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.riskAnalyticsCache!['/test/repo'] = {
+          analytics: { highRiskHotspots: [] },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       mockGetLatestCommitHash.mockResolvedValue(null);
 
@@ -478,16 +476,14 @@ describe('cache', () => {
     it('should use time-based expiration when commit hash was never cached', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      if (!db.data.busFactorCache) {
-        db.data.busFactorCache = {};
-      }
-      db.data.busFactorCache['/test/repo'] = {
-        analytics: { singleMaintainerRisk: { files: [] } },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.busFactorCache!['/test/repo'] = {
+          analytics: { singleMaintainerRisk: { files: [] } },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       mockGetLatestCommitHash.mockResolvedValue(null);
 
@@ -553,16 +549,14 @@ describe('cache', () => {
     it('should use time-based expiration when commit hash was never cached', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      if (!db.data.repositoryEvolutionCache) {
-        db.data.repositoryEvolutionCache = {};
-      }
-      db.data.repositoryEvolutionCache['/test/repo'] = {
-        evolution: { commitFrequency: [] },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.repositoryEvolutionCache!['/test/repo'] = {
+          evolution: { commitFrequency: [] },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       mockGetLatestCommitHash.mockResolvedValue(null);
 
@@ -628,16 +622,14 @@ describe('cache', () => {
     it('should use time-based expiration when commit hash was never cached', async () => {
       // Manually create cache entry without commit hash (old format)
       const db = await getDb();
-      if (!db.data.socialNetworkAnalysisCache) {
-        db.data.socialNetworkAnalysisCache = {};
-      }
-      db.data.socialNetworkAnalysisCache['/test/repo'] = {
-        analysis: { collaborationGraph: { nodes: [] } },
-        cachedAt: new Date().toISOString(),
-        repoPath: '/test/repo',
-        // No latestCommitHash
-      };
-      await db.write();
+      db.update((draft) => {
+        draft.socialNetworkAnalysisCache!['/test/repo'] = {
+          analysis: { collaborationGraph: { nodes: [] } },
+          cachedAt: new Date().toISOString(),
+          repoPath: '/test/repo',
+          // No latestCommitHash
+        };
+      });
 
       mockGetLatestCommitHash.mockResolvedValue(null);
 

@@ -23,7 +23,7 @@ COPY --from=build /app/dist ./dist
 RUN mkdir -p /data/uploads
 
 ENV NODE_ENV=production
-ENV DB_FILE_PATH=/data/db.json
+ENV DB_FILE_PATH=/data/db.jsonl
 ENV UPLOAD_DIR=/data/uploads
 
 EXPOSE 3001

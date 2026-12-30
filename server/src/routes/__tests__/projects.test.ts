@@ -47,8 +47,9 @@ describe('Projects Routes', () => {
         updatedAt: '2024-01-02T00:00:00.000Z',
       };
 
-      testDb.data.projects = [project1, project2];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [project1, project2];
+      });
 
       const response = await request(app).get('/projects');
 
@@ -85,8 +86,9 @@ describe('Projects Routes', () => {
         updatedAt: '2024-01-01T00:00:00.000Z',
       };
 
-      testDb.data.projects = [project];
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.projects = [project];
+      });
 
       const response = await request(app).get('/projects/1');
 
@@ -172,8 +174,10 @@ describe('Projects Routes', () => {
   describe('PUT /projects/:id', () => {
     it('should update a project', async () => {
       const project = await projectsDb.addProject('Original Name', 'Original Description');
-      testDb.data.projects = [project];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+      });
 
       const response = await request(app).put(`/projects/${project.id}`).send({
         name: 'Updated Name',
@@ -212,8 +216,10 @@ describe('Projects Routes', () => {
   describe('DELETE /projects/:id', () => {
     it('should delete a project', async () => {
       const project = await projectsDb.addProject('Test Project');
-      testDb.data.projects = [project];
-      await testDb.write();
+
+      testDb.update((draft) => {
+        draft.projects = [project];
+      });
 
       const response = await request(app).delete(`/projects/${project.id}`);
 

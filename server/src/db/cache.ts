@@ -1,877 +1,255 @@
 import { getDb } from './database.js';
 import { getLatestCommitHash } from '../git/utils.js';
+import type { DatabaseSchema } from './types.js';
 
-export async function getCachedStats(
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ANALYSIS_MAX_AGE_MS = 30 * DAY_MS;
+const AI_INSIGHTS_MAX_AGE_MS = DAY_MS;
+
+// Every cache is keyed by repository path, except for the AI insights,
+// which are keyed by `${repoPath}:${analysisType}`
+const CACHE_NAMES = [
+  'analysisCache',
+  'developerAnalyticsCache',
+  'riskAnalyticsCache',
+  'busFactorCache',
+  'repositoryEvolutionCache',
+  'socialNetworkAnalysisCache',
+  'readinessDiagnosticsCache',
+  'codebaseHealthCache',
+  'technicalDebtCache',
+  'aiInsightsCache',
+] as const satisfies (keyof DatabaseSchema)[];
+
+type CacheName = (typeof CACHE_NAMES)[number];
+
+interface CacheEntry {
+  cachedAt: string;
+  latestCommitHash?: string;
+}
+
+/**
+ * Reads a value from a cache, and removes it when it is outdated.
+ * It is valid as long as the repository has no new commits. maxAgeMs only counts when the
+ * commit hash was not available, neither now nor when the value was cached.
+ */
+async function readCache(
+  cacheName: CacheName,
+  key: string,
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  valueField: string,
+  maxAgeMs: number
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
   const database = await getDb();
-  const cached = database.data.analysisCache[repoPath];
-
+  const cached: CacheEntry | undefined = database.data[cacheName]?.[key];
   if (!cached) {
     return null;
   }
 
-  // Check if repository has new commits since cache was created
   const currentCommitHash = await getLatestCommitHash(repoPath);
+  const isValid =
+    currentCommitHash || cached.latestCommitHash
+      ? currentCommitHash === cached.latestCommitHash
+      : Date.now() - new Date(cached.cachedAt).getTime() <= maxAgeMs;
 
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    delete database.data.analysisCache[repoPath];
-    await database.write();
+  if (!isValid) {
+    database.update((draft) => {
+      delete draft[cacheName]?.[key];
+    });
     return null;
   }
 
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      delete database.data.analysisCache[repoPath];
-      await database.write();
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.stats;
-  } else if (
-    currentCommitHash &&
-    (cached.latestCommitHash === undefined || cached.latestCommitHash === null)
-  ) {
-    // Cache was created before we started tracking commit hashes, or commit hash wasn't available when cached
-    // Only invalidate if we can successfully get a commit hash now (meaning we should be able to track it going forward)
-    // This prevents infinite invalidation loops if getLatestCommitHash fails intermittently
-    delete database.data.analysisCache[repoPath];
-    await database.write();
-    return null;
-  }
+  // A plain copy, as the data in the database is read-only
+  const value = (cached as unknown as Record<string, unknown>)[valueField];
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+}
 
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
+async function writeCache(
+  cacheName: CacheName,
+  key: string,
+  repoPath: string,
+  value: Record<string, unknown>
+): Promise<void> {
+  const database = await getDb();
+  const latestCommitHash = await getLatestCommitHash(repoPath);
+  const entry = {
+    ...value,
+    cachedAt: new Date().toISOString(),
+    repoPath,
+    latestCommitHash: latestCommitHash || undefined,
+  };
+  database.update((draft) => {
+    const cache = (draft[cacheName] ??= {}) as Record<string, CacheEntry>;
+    cache[key] = entry;
+  });
+}
 
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    delete database.data.analysisCache[repoPath];
-    await database.write();
-    return null;
-  }
-
-  return cached.stats;
+export async function getCachedStats(
+  repoPath: string,
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
+): Promise<any | null> {
+  return readCache('analysisCache', repoPath, repoPath, 'stats', maxAgeMs);
 }
 
 export async function setCachedStats(repoPath: string, stats: any): Promise<void> {
-  const database = await getDb();
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.analysisCache[repoPath] = {
-    stats,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    // Only store commit hash if we successfully retrieved it
-    // If null, don't store it (leave it undefined) so we use time-based expiration as fallback
-    ...(latestCommitHash ? { latestCommitHash } : {}),
-  };
-  await database.write();
+  await writeCache('analysisCache', repoPath, repoPath, { stats });
 }
 
 export async function getCachedDeveloperAnalytics(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.developerAnalyticsCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    if (database.data.developerAnalyticsCache) {
-      delete database.data.developerAnalyticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      if (database.data.developerAnalyticsCache) {
-        delete database.data.developerAnalyticsCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.analytics;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    if (database.data.developerAnalyticsCache) {
-      delete database.data.developerAnalyticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    if (database.data.developerAnalyticsCache) {
-      delete database.data.developerAnalyticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.analytics;
+  return readCache('developerAnalyticsCache', repoPath, repoPath, 'analytics', maxAgeMs);
 }
 
 export async function setCachedDeveloperAnalytics(repoPath: string, analytics: any): Promise<void> {
-  const database = await getDb();
-  if (!database.data.developerAnalyticsCache) {
-    database.data.developerAnalyticsCache = {};
-  }
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.developerAnalyticsCache[repoPath] = {
-    analytics,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('developerAnalyticsCache', repoPath, repoPath, { analytics });
 }
 
 export async function getCachedRiskAnalytics(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.riskAnalyticsCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    if (database.data.riskAnalyticsCache) {
-      delete database.data.riskAnalyticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      if (database.data.riskAnalyticsCache) {
-        delete database.data.riskAnalyticsCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.analytics;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    if (database.data.riskAnalyticsCache) {
-      delete database.data.riskAnalyticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    if (database.data.riskAnalyticsCache) {
-      delete database.data.riskAnalyticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.analytics;
+  return readCache('riskAnalyticsCache', repoPath, repoPath, 'analytics', maxAgeMs);
 }
 
 export async function setCachedRiskAnalytics(repoPath: string, analytics: any): Promise<void> {
-  const database = await getDb();
-  if (!database.data.riskAnalyticsCache) {
-    database.data.riskAnalyticsCache = {};
-  }
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.riskAnalyticsCache[repoPath] = {
-    analytics,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('riskAnalyticsCache', repoPath, repoPath, { analytics });
 }
 
 export async function getCachedBusFactorAndOwnership(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.busFactorCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    if (database.data.busFactorCache) {
-      delete database.data.busFactorCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      if (database.data.busFactorCache) {
-        delete database.data.busFactorCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.analytics;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    if (database.data.busFactorCache) {
-      delete database.data.busFactorCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    if (database.data.busFactorCache) {
-      delete database.data.busFactorCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.analytics;
+  return readCache('busFactorCache', repoPath, repoPath, 'analytics', maxAgeMs);
 }
 
 export async function setCachedBusFactorAndOwnership(
   repoPath: string,
   analytics: any
 ): Promise<void> {
-  const database = await getDb();
-  if (!database.data.busFactorCache) {
-    database.data.busFactorCache = {};
-  }
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.busFactorCache[repoPath] = {
-    analytics,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('busFactorCache', repoPath, repoPath, { analytics });
 }
 
 export async function getCachedRepositoryEvolution(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.repositoryEvolutionCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    if (database.data.repositoryEvolutionCache) {
-      delete database.data.repositoryEvolutionCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      if (database.data.repositoryEvolutionCache) {
-        delete database.data.repositoryEvolutionCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.evolution;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    if (database.data.repositoryEvolutionCache) {
-      delete database.data.repositoryEvolutionCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    if (database.data.repositoryEvolutionCache) {
-      delete database.data.repositoryEvolutionCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.evolution;
+  return readCache('repositoryEvolutionCache', repoPath, repoPath, 'evolution', maxAgeMs);
 }
 
 export async function setCachedRepositoryEvolution(
   repoPath: string,
   evolution: any
 ): Promise<void> {
-  const database = await getDb();
-  if (!database.data.repositoryEvolutionCache) {
-    database.data.repositoryEvolutionCache = {};
-  }
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.repositoryEvolutionCache[repoPath] = {
-    evolution,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('repositoryEvolutionCache', repoPath, repoPath, { evolution });
 }
 
 export async function getCachedSocialNetworkAnalysis(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.socialNetworkAnalysisCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    if (database.data.socialNetworkAnalysisCache) {
-      delete database.data.socialNetworkAnalysisCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      if (database.data.socialNetworkAnalysisCache) {
-        delete database.data.socialNetworkAnalysisCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.analysis;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    if (database.data.socialNetworkAnalysisCache) {
-      delete database.data.socialNetworkAnalysisCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    if (database.data.socialNetworkAnalysisCache) {
-      delete database.data.socialNetworkAnalysisCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.analysis;
+  return readCache('socialNetworkAnalysisCache', repoPath, repoPath, 'analysis', maxAgeMs);
 }
 
 export async function setCachedSocialNetworkAnalysis(
   repoPath: string,
   analysis: any
 ): Promise<void> {
-  const database = await getDb();
-  if (!database.data.socialNetworkAnalysisCache) {
-    database.data.socialNetworkAnalysisCache = {};
-  }
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.socialNetworkAnalysisCache[repoPath] = {
-    analysis,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('socialNetworkAnalysisCache', repoPath, repoPath, { analysis });
 }
 
 export async function getCachedReadinessDiagnostics(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  const database = await getDb();
-  const cached = database.data.readinessDiagnosticsCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  if (!currentCommitHash && cached.latestCommitHash) {
-    if (database.data.readinessDiagnosticsCache) {
-      delete database.data.readinessDiagnosticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      if (database.data.readinessDiagnosticsCache) {
-        delete database.data.readinessDiagnosticsCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    return cached.diagnostics;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    if (database.data.readinessDiagnosticsCache) {
-      delete database.data.readinessDiagnosticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    if (database.data.readinessDiagnosticsCache) {
-      delete database.data.readinessDiagnosticsCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.diagnostics;
+  return readCache('readinessDiagnosticsCache', repoPath, repoPath, 'diagnostics', maxAgeMs);
 }
 
 export async function setCachedReadinessDiagnostics(
   repoPath: string,
   diagnostics: any
 ): Promise<void> {
-  const database = await getDb();
-  if (!database.data.readinessDiagnosticsCache) {
-    database.data.readinessDiagnosticsCache = {};
-  }
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.readinessDiagnosticsCache[repoPath] = {
-    diagnostics,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
-}
-
-export async function clearCache(repoPath?: string): Promise<void> {
-  const database = await getDb();
-  if (repoPath) {
-    delete database.data.analysisCache[repoPath];
-    delete database.data.codebaseHealthCache[repoPath];
-    if (database.data.technicalDebtCache) {
-      delete database.data.technicalDebtCache[repoPath];
-    }
-    if (database.data.developerAnalyticsCache) {
-      delete database.data.developerAnalyticsCache[repoPath];
-    }
-    if (database.data.riskAnalyticsCache) {
-      delete database.data.riskAnalyticsCache[repoPath];
-    }
-    if (database.data.busFactorCache) {
-      delete database.data.busFactorCache[repoPath];
-    }
-    if (database.data.repositoryEvolutionCache) {
-      delete database.data.repositoryEvolutionCache[repoPath];
-    }
-    if (database.data.socialNetworkAnalysisCache) {
-      delete database.data.socialNetworkAnalysisCache[repoPath];
-    }
-    if (database.data.readinessDiagnosticsCache) {
-      delete database.data.readinessDiagnosticsCache[repoPath];
-    }
-    // Clear AI insights cache for this repository (all analysis types)
-    if (database.data.aiInsightsCache) {
-      Object.keys(database.data.aiInsightsCache).forEach((key) => {
-        if (key.startsWith(`${repoPath}:`)) {
-          delete database.data.aiInsightsCache![key];
-        }
-      });
-    }
-  } else {
-    database.data.analysisCache = {};
-    database.data.codebaseHealthCache = {};
-    if (database.data.technicalDebtCache) {
-      database.data.technicalDebtCache = {};
-    }
-    if (database.data.developerAnalyticsCache) {
-      database.data.developerAnalyticsCache = {};
-    }
-    if (database.data.riskAnalyticsCache) {
-      database.data.riskAnalyticsCache = {};
-    }
-    if (database.data.busFactorCache) {
-      database.data.busFactorCache = {};
-    }
-    if (database.data.repositoryEvolutionCache) {
-      database.data.repositoryEvolutionCache = {};
-    }
-    if (database.data.socialNetworkAnalysisCache) {
-      database.data.socialNetworkAnalysisCache = {};
-    }
-    if (database.data.readinessDiagnosticsCache) {
-      database.data.readinessDiagnosticsCache = {};
-    }
-    if (database.data.aiInsightsCache) {
-      database.data.aiInsightsCache = {};
-    }
-  }
-  await database.write();
+  await writeCache('readinessDiagnosticsCache', repoPath, repoPath, { diagnostics });
 }
 
 export async function getCachedCodebaseHealth(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.codebaseHealthCache[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    delete database.data.codebaseHealthCache[repoPath];
-    await database.write();
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      delete database.data.codebaseHealthCache[repoPath];
-      await database.write();
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.health;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    delete database.data.codebaseHealthCache[repoPath];
-    await database.write();
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    delete database.data.codebaseHealthCache[repoPath];
-    await database.write();
-    return null;
-  }
-
-  return cached.health;
+  return readCache('codebaseHealthCache', repoPath, repoPath, 'health', maxAgeMs);
 }
 
 export async function setCachedCodebaseHealth(repoPath: string, health: any): Promise<void> {
-  const database = await getDb();
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.codebaseHealthCache[repoPath] = {
-    health,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('codebaseHealthCache', repoPath, repoPath, { health });
 }
 
 export async function getCachedTechnicalDebtIndicators(
   repoPath: string,
-  maxAgeMs: number = 2592000000
+  maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  // maxAgeMs defaults to 30 days (2592000000ms) - used as fallback when commit hash unavailable
-  const database = await getDb();
-  const cached = database.data.technicalDebtCache?.[repoPath];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    if (database.data.technicalDebtCache) {
-      delete database.data.technicalDebtCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      if (database.data.technicalDebtCache) {
-        delete database.data.technicalDebtCache[repoPath];
-        await database.write();
-      }
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.indicators;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    if (database.data.technicalDebtCache) {
-      delete database.data.technicalDebtCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration as safety net
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    if (database.data.technicalDebtCache) {
-      delete database.data.technicalDebtCache[repoPath];
-      await database.write();
-    }
-    return null;
-  }
-
-  return cached.indicators;
+  return readCache('technicalDebtCache', repoPath, repoPath, 'indicators', maxAgeMs);
 }
 
 export async function setCachedTechnicalDebtIndicators(
   repoPath: string,
   indicators: any
 ): Promise<void> {
-  const database = await getDb();
-  if (!database.data.technicalDebtCache) {
-    database.data.technicalDebtCache = {};
-  }
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.technicalDebtCache[repoPath] = {
-    indicators,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  await writeCache('technicalDebtCache', repoPath, repoPath, { indicators });
 }
 
 /**
  * Get cached AI insights for a repository and analysis type
- * @param repoPath Repository path
  * @param analysisType Analysis type (e.g., 'codebase-health', 'developer-analytics')
- * @param maxAgeMs Maximum age in milliseconds (default: 24 hours)
- * @returns Cached AI insights or null if not found/expired
  */
 export async function getCachedAIInsights(
   repoPath: string,
   analysisType: string,
-  maxAgeMs: number = 86400000 // 24 hours default
+  maxAgeMs: number = AI_INSIGHTS_MAX_AGE_MS
 ): Promise<string | null> {
-  const database = await getDb();
-  if (!database.data.aiInsightsCache) {
-    database.data.aiInsightsCache = {};
-  }
-  const cacheKey = `${repoPath}:${analysisType}`;
-  const cached = database.data.aiInsightsCache[cacheKey];
-
-  if (!cached) {
-    return null;
-  }
-
-  // Check if repository has new commits since cache was created
-  const currentCommitHash = await getLatestCommitHash(repoPath);
-
-  // If we can't get commit hash and we previously had one, repository might be deleted/invalid
-  if (!currentCommitHash && cached.latestCommitHash) {
-    // Repository no longer exists or is invalid, invalidate cache
-    delete database.data.aiInsightsCache[cacheKey];
-    await database.write();
-    return null;
-  }
-
-  if (currentCommitHash && cached.latestCommitHash) {
-    if (currentCommitHash !== cached.latestCommitHash) {
-      // Repository has new commits, invalidate cache
-      delete database.data.aiInsightsCache[cacheKey];
-      await database.write();
-      return null;
-    }
-    // Commit hash matches - cache is still valid (no time check needed)
-    return cached.insights;
-  } else if (currentCommitHash && !cached.latestCommitHash) {
-    // Cache was created before we started tracking commit hashes
-    // Invalidate it to ensure we get fresh data with commit hash tracking
-    delete database.data.aiInsightsCache[cacheKey];
-    await database.write();
-    return null;
-  }
-
-  // Fallback: if we can't get commit hash, use time-based expiration
-  const cachedAt = new Date(cached.cachedAt).getTime();
-  const now = Date.now();
-  const age = now - cachedAt;
-
-  if (age > maxAgeMs) {
-    // Cache expired (fallback when commit hash unavailable)
-    delete database.data.aiInsightsCache[cacheKey];
-    await database.write();
-    return null;
-  }
-
-  return cached.insights;
+  const key = `${repoPath}:${analysisType}`;
+  return readCache('aiInsightsCache', key, repoPath, 'insights', maxAgeMs);
 }
 
-/**
- * Set cached AI insights for a repository and analysis type
- * @param repoPath Repository path
- * @param analysisType Analysis type (e.g., 'codebase-health', 'developer-analytics')
- * @param insights AI-generated insights
- */
 export async function setCachedAIInsights(
   repoPath: string,
   analysisType: string,
   insights: string
 ): Promise<void> {
+  const key = `${repoPath}:${analysisType}`;
+  await writeCache('aiInsightsCache', key, repoPath, { insights, analysisType });
+}
+
+export async function clearCachedAIInsights(repoPath: string, analysisType: string): Promise<void> {
   const database = await getDb();
-  if (!database.data.aiInsightsCache) {
-    database.data.aiInsightsCache = {};
-  }
-  const cacheKey = `${repoPath}:${analysisType}`;
-  // Get the latest commit hash when caching
-  const latestCommitHash = await getLatestCommitHash(repoPath);
-  database.data.aiInsightsCache[cacheKey] = {
-    insights,
-    cachedAt: new Date().toISOString(),
-    repoPath,
-    analysisType,
-    latestCommitHash: latestCommitHash || undefined,
-  };
-  await database.write();
+  database.update((draft) => {
+    delete draft.aiInsightsCache?.[`${repoPath}:${analysisType}`];
+  });
 }
 
 /**
- * Clear cached AI insights for a repository and analysis type
- * @param repoPath Repository path
- * @param analysisType Analysis type (e.g., 'codebase-health', 'developer-analytics')
+ * Removes everything that is cached for a repository. For use in database.update.
  */
-export async function clearCachedAIInsights(repoPath: string, analysisType: string): Promise<void> {
+export function removeRepositoryCache(draft: DatabaseSchema, repoPath: string): void {
+  for (const cacheName of CACHE_NAMES) {
+    delete draft[cacheName]?.[repoPath];
+  }
+  for (const key of Object.keys(draft.aiInsightsCache ?? {})) {
+    if (key.startsWith(`${repoPath}:`)) {
+      delete draft.aiInsightsCache?.[key];
+    }
+  }
+}
+
+export async function clearCache(repoPath?: string): Promise<void> {
   const database = await getDb();
-  if (!database.data.aiInsightsCache) {
-    return;
-  }
-  const cacheKey = `${repoPath}:${analysisType}`;
-  if (database.data.aiInsightsCache[cacheKey]) {
-    delete database.data.aiInsightsCache[cacheKey];
-    await database.write();
-  }
+  database.update((draft) => {
+    if (repoPath) {
+      removeRepositoryCache(draft, repoPath);
+      return;
+    }
+    for (const cacheName of CACHE_NAMES) {
+      draft[cacheName] = {};
+    }
+  });
 }

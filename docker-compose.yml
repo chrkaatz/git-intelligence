@@ -6,7 +6,7 @@ services:
     container_name: git-intelligence-server
     environment:
       NODE_ENV: production
-      DB_FILE_PATH: /data/db.json
+      DB_FILE_PATH: /data/db.jsonl
       UPLOAD_DIR: /data/uploads
     volumes:
       - server-data:/data

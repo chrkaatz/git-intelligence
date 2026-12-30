@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { Low } from 'lowdb';
-import { Memory } from 'lowdb';
 import {
   getDb,
   resetDb,
   migrateToSchemaV2,
+  migrateToSchemaV3,
+  migrateToSchemaV4,
   migrateToSchemaV5,
   migrateToSchemaV6,
   migrateToSchemaV7,
@@ -14,131 +15,129 @@ import {
 } from '../database';
 import type { DatabaseSchema } from '../types';
 
-// Mock fs module
-vi.mock('fs', () => ({
-  default: {
-    existsSync: vi.fn(),
-    readFileSync: vi.fn(),
-    writeFileSync: vi.fn(),
-  },
-}));
-
-// Mock lowdb JSONFile adapter - return Memory adapter when instantiated
-vi.mock('lowdb/node', async () => {
-  const { Memory } = await import('lowdb');
-  function JSONFile() {
-    return new Memory();
-  }
-  return {
-    JSONFile,
-  };
-});
-
-const mockFs = vi.mocked(fs);
-
 describe('database', () => {
+  let dir: string;
+  const file = (name: string) => path.join(dir, name);
+  const writeJson = (name: string, data: unknown) =>
+    fs.writeFileSync(file(name), JSON.stringify(data));
+
   beforeEach(() => {
-    vi.clearAllMocks();
-    resetDb();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'git-intelligence-db-'));
+    vi.stubEnv('DB_FILE_PATH', file('db.json'));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(() => {
     resetDb();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   describe('getDb', () => {
     it('should return same instance on subsequent calls', async () => {
-      mockFs.existsSync.mockReturnValue(true);
-
-      const db1 = await getDb();
-      const db2 = await getDb();
+      const [db1, db2] = await Promise.all([getDb(), getDb()]);
 
       expect(db1).toBe(db2);
     });
 
-    it('should create default database file if it does not exist', async () => {
-      mockFs.existsSync.mockReturnValue(false);
+    it('should create a default database if there is none', async () => {
+      const db = await getDb();
+
+      expect(db.data).toEqual(defaultData);
+      expect(fs.readdirSync(dir)).toEqual(['db.jsonl']);
+    });
+
+    it('should create the directory of the database file', async () => {
+      vi.stubEnv('DB_FILE_PATH', file('new/folder/data.jsonl'));
 
       await getDb();
 
-      expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-        expect.stringContaining('db.json'),
-        JSON.stringify(defaultData, null, 2)
-      );
+      expect(fs.existsSync(file('new/folder/data.jsonl'))).toBe(true);
     });
 
-    it('should migrate from old projects.json if it exists', async () => {
-      const oldProjects = [
-        {
-          id: 'old-1',
-          path: '/old/repo1',
-          name: 'Old Repo 1',
-        },
-        {
-          id: 'old-2',
-          path: '/old/repo2',
-          name: 'Old Repo 2',
-        },
-      ];
-
-      mockFs.existsSync.mockImplementation((filePath: any) => {
-        const pathStr = typeof filePath === 'string' ? filePath : filePath.toString();
-        if (pathStr.includes('db.json')) return false;
-        if (pathStr.includes('projects.json')) return true;
-        return false;
+    it('should keep changes after it is opened again', async () => {
+      const db = await getDb();
+      db.update((draft) => {
+        draft.projects.push({ id: '1', name: 'Project' });
       });
+      resetDb();
 
-      mockFs.readFileSync.mockReturnValue(JSON.stringify(oldProjects));
-
-      await getDb();
-
-      expect(mockFs.readFileSync).toHaveBeenCalledWith(
-        expect.stringContaining('projects.json'),
-        'utf-8'
-      );
-      expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-        expect.stringContaining('db.json'),
-        expect.stringContaining('Default Project')
-      );
+      expect((await getDb()).data.projects).toEqual([{ id: '1', name: 'Project' }]);
     });
 
-    it('should handle migration errors gracefully', async () => {
-      mockFs.existsSync.mockImplementation((filePath: any) => {
-        const pathStr = typeof filePath === 'string' ? filePath : filePath.toString();
-        if (pathStr.includes('db.json')) return false;
-        if (pathStr.includes('projects.json')) return true;
-        return false;
-      });
-
-      mockFs.readFileSync.mockImplementation(() => {
-        throw new Error('Read error');
-      });
-
-      await expect(getDb()).resolves.toBeDefined();
-
-      expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-        expect.stringContaining('db.json'),
-        JSON.stringify(defaultData, null, 2)
-      );
-    });
-
-    it('should ensure all required data structures exist', async () => {
-      mockFs.existsSync.mockReturnValue(true);
+    it('should copy the data of an older db.json and leave that file as it is', async () => {
+      const oldData = {
+        ...defaultData,
+        projects: [{ id: '1', name: 'Project', order: 0 }],
+        repositories: [{ id: '2', projectId: '1', path: '/repo', name: 'repo', order: 0 }],
+        riskAnalyticsCache: { '/repo': { analytics: { a: 1 }, cachedAt: '', repoPath: '/repo' } },
+      };
+      writeJson('db.json', oldData);
 
       const db = await getDb();
 
-      expect(db.data.projects).toBeDefined();
-      expect(db.data.repositories).toBeDefined();
-      expect(db.data.analysisCache).toBeDefined();
-      expect(db.data.codebaseHealthCache).toBeDefined();
+      expect(db.data).toEqual(oldData);
+      expect(JSON.parse(fs.readFileSync(file('db.json'), 'utf-8'))).toEqual(oldData);
+    });
+
+    it('should not read db.json again once the data was copied', async () => {
+      writeJson('db.json', { ...defaultData, projects: [{ id: '1', name: 'Old' }] });
+      (await getDb()).update((draft) => {
+        draft.projects = [];
+      });
+      resetDb();
+
+      expect((await getDb()).data.projects).toEqual([]);
+    });
+
+    it('should not start with an empty database if db.json is damaged', async () => {
+      fs.writeFileSync(file('db.json'), '{"projects": [');
+
+      await expect(getDb()).rejects.toThrow();
+      expect(fs.existsSync(file('db.jsonl'))).toBe(false);
+    });
+
+    it('should run all migrations for old data', async () => {
+      writeJson('db.json', {
+        projects: [{ id: 'old-1', path: '/old/repo1', name: 'Old Repo 1' }],
+      });
+
+      const { data } = await getDb();
+
+      expect(data.schemaVersion).toBe(defaultData.schemaVersion);
+      expect(data.projects).toMatchObject([{ name: 'Default Project', order: 0 }]);
+      expect(data.repositories).toMatchObject([{ id: 'old-1', path: '/old/repo1', order: 0 }]);
+      expect(data.ollamaSettings).toEqual(defaultData.ollamaSettings);
+      expect(data.codebaseHealthCache).toEqual({});
+    });
+
+    it('should migrate from old projects.json if it exists', async () => {
+      writeJson('projects.json', [
+        { id: 'old-1', path: '/old/repo1', name: 'Old Repo 1' },
+        { id: 'old-2', path: '/old/repo2' },
+      ]);
+
+      const { data } = await getDb();
+
+      expect(data.projects).toMatchObject([{ name: 'Default Project' }]);
+      expect(data.repositories).toMatchObject([
+        { id: 'old-1', name: 'Old Repo 1', order: 0 },
+        { id: 'old-2', name: 'repo2', order: 1 },
+      ]);
+    });
+
+    it('should start with an empty database if projects.json is damaged', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      fs.writeFileSync(file('projects.json'), 'not json');
+
+      expect((await getDb()).data).toEqual(defaultData);
     });
   });
 
   describe('migrateToSchemaV2', () => {
-    it('should migrate old schema projects to repositories', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
-      const db = new Low(adapter, {
+    it('should migrate old schema projects to repositories', () => {
+      const data: DatabaseSchema = {
         projects: [
           {
             id: 'old-1',
@@ -154,22 +153,19 @@ describe('database', () => {
         repositories: [],
         analysisCache: {},
         codebaseHealthCache: {},
-      });
+      };
 
-      await migrateToSchemaV2(db);
+      migrateToSchemaV2(data);
 
-      expect(db.data.projects).toHaveLength(1);
-      expect(db.data.projects[0].name).toBe('Default Project');
-      expect(db.data.repositories).toHaveLength(2);
-      expect(db.data.repositories[0].path).toBe('/old/repo1');
-      expect(db.data.repositories[1].path).toBe('/old/repo2');
-      expect(db.data.schemaVersion).toBe(2);
+      expect(data.projects).toHaveLength(1);
+      expect(data.projects[0].name).toBe('Default Project');
+      expect(data.repositories).toHaveLength(2);
+      expect(data.repositories[0].path).toBe('/old/repo1');
+      expect(data.repositories[1].path).toBe('/old/repo2');
     });
 
-    it('should not migrate if projects do not have path field', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
-      const db = new Low(adapter, {
+    it('should not migrate if projects do not have path field', () => {
+      const data: DatabaseSchema = {
         projects: [
           {
             id: '1',
@@ -179,63 +175,58 @@ describe('database', () => {
         repositories: [],
         analysisCache: {},
         codebaseHealthCache: {},
-      });
+      };
 
-      await migrateToSchemaV2(db);
+      migrateToSchemaV2(data);
 
-      expect(db.data.projects).toHaveLength(1);
-      expect(db.data.projects[0].name).toBe('Project 1');
-      expect(db.data.repositories).toHaveLength(0);
+      expect(data.projects).toHaveLength(1);
+      expect(data.projects[0].name).toBe('Project 1');
+      expect(data.repositories).toHaveLength(0);
     });
 
-    it('should set schema version if not set', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
-      const db = new Low(adapter, {
-        projects: [],
-        repositories: [],
-        analysisCache: {},
-        codebaseHealthCache: {},
-      });
+    it('should handle empty projects array', () => {
+      const data = { ...defaultData };
 
-      await migrateToSchemaV2(db);
+      migrateToSchemaV2(data);
 
-      expect(db.data.schemaVersion).toBe(2);
+      expect(data.projects).toEqual([]);
     });
+  });
 
-    it('should handle empty projects array', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
-      const db = new Low(adapter, {
-        projects: [],
-        repositories: [],
-        analysisCache: {},
-        codebaseHealthCache: {},
-      });
+  describe('migrateToSchemaV3 and V4', () => {
+    it('should number projects, and repositories within their project', () => {
+      const repository = (projectId: string) => ({ id: '', projectId, path: '', name: '' });
+      const data: DatabaseSchema = {
+        ...defaultData,
+        projects: [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B', order: 5 },
+        ],
+        repositories: [repository('a'), repository('b'), repository('a')],
+      };
 
-      await migrateToSchemaV2(db);
+      migrateToSchemaV3(data);
+      migrateToSchemaV4(data);
 
-      expect(db.data.schemaVersion).toBe(2);
+      expect(data.projects.map((p) => p.order)).toEqual([0, 5]);
+      expect(data.repositories.map((r) => r.order)).toEqual([0, 0, 1]);
     });
   });
 
   describe('migrateToSchemaV5', () => {
-    it('should add Ollama settings to database', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
-      const db = new Low(adapter, {
+    it('should add Ollama settings to database', () => {
+      const data: DatabaseSchema = {
         projects: [],
         repositories: [],
         analysisCache: {},
         codebaseHealthCache: {},
         schemaVersion: 4,
-      });
+      };
 
-      await migrateToSchemaV5(db);
+      migrateToSchemaV5(data);
 
-      expect(db.data.schemaVersion).toBe(5);
-      expect(db.data.ollamaSettings).toBeDefined();
-      expect(db.data.ollamaSettings).toEqual({
+      expect(data.ollamaSettings).toBeDefined();
+      expect(data.ollamaSettings).toEqual({
         enabled: false,
         host: 'localhost',
         port: 11434,
@@ -244,9 +235,7 @@ describe('database', () => {
       });
     });
 
-    it('should preserve existing Ollama settings if they exist', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
+    it('should preserve existing Ollama settings if they exist', () => {
       const existingSettings = {
         enabled: true,
         host: '192.168.1.100',
@@ -254,27 +243,24 @@ describe('database', () => {
         model: 'mistral',
         timeout: 60000,
       };
-      const db = new Low(adapter, {
+      const data: DatabaseSchema = {
         projects: [],
         repositories: [],
         analysisCache: {},
         codebaseHealthCache: {},
         ollamaSettings: existingSettings,
         schemaVersion: 4,
-      });
+      };
 
-      await migrateToSchemaV5(db);
+      migrateToSchemaV5(data);
 
-      expect(db.data.schemaVersion).toBe(5);
-      expect(db.data.ollamaSettings).toEqual(existingSettings);
+      expect(data.ollamaSettings).toEqual(existingSettings);
     });
   });
 
   describe('migrateToSchemaV6', () => {
-    it('should initialize readiness diagnostics cache', async () => {
-      const MemoryAdapter = Memory;
-      const adapter = new MemoryAdapter<DatabaseSchema>();
-      const db = new Low(adapter, {
+    it('should initialize readiness diagnostics cache', () => {
+      const data: DatabaseSchema = {
         projects: [],
         repositories: [],
         analysisCache: {},
@@ -293,46 +279,32 @@ describe('database', () => {
           timeout: 120000,
         },
         schemaVersion: 5,
-      });
+      };
 
-      await migrateToSchemaV6(db);
+      migrateToSchemaV6(data);
 
-      expect(db.data.schemaVersion).toBe(6);
-      expect(db.data.readinessDiagnosticsCache).toEqual({});
+      expect(data.readinessDiagnosticsCache).toEqual({});
     });
   });
 
   describe('migrateToSchemaV7', () => {
-    it('should drop only the cached results that were wrong', async () => {
+    it('should drop only the cached results that were wrong', () => {
       const project = { id: '1', name: 'P', createdAt: '', updatedAt: '' };
-      const db = new Low<DatabaseSchema>(new Memory<DatabaseSchema>(), {
+      const data = {
         projects: [project],
         repositories: [],
         analysisCache: { '/repo': { stats: {}, cachedAt: '', repoPath: '/repo' } },
         developerAnalyticsCache: { '/repo': { analytics: {}, cachedAt: '', repoPath: '/repo' } },
         codebaseHealthCache: { '/repo': { health: {}, cachedAt: '', repoPath: '/repo' } },
         schemaVersion: 6,
-      } as unknown as DatabaseSchema);
+      } as unknown as DatabaseSchema;
 
-      await migrateToSchemaV7(db);
+      migrateToSchemaV7(data);
 
-      expect(db.data.schemaVersion).toBe(7);
-      expect(db.data.analysisCache).toEqual({});
-      expect(db.data.developerAnalyticsCache).toEqual({});
-      expect(db.data.codebaseHealthCache).toHaveProperty('/repo');
-      expect(db.data.projects).toEqual([project]);
-    });
-  });
-
-  describe('resetDb', () => {
-    it('should reset database instance', async () => {
-      mockFs.existsSync.mockReturnValue(true);
-
-      const db1 = await getDb();
-      resetDb();
-      const db2 = await getDb();
-
-      expect(db1).not.toBe(db2);
+      expect(data.analysisCache).toEqual({});
+      expect(data.developerAnalyticsCache).toEqual({});
+      expect(data.codebaseHealthCache).toHaveProperty('/repo');
+      expect(data.projects).toEqual([project]);
     });
   });
 });

@@ -48,16 +48,18 @@ describe('settings', () => {
         timeout: 60000,
       };
 
-      testDb.data.ollamaSettings = existingSettings;
-      await testDb.write();
+      testDb.update((draft) => {
+        draft.ollamaSettings = existingSettings;
+      });
 
       const settings = await getOllamaSettings();
       expect(settings).toEqual(existingSettings);
     });
 
     it('should initialize and save defaults if settings do not exist', async () => {
-      testDb.data.ollamaSettings = undefined;
-      await testDb.write();
+      testDb.update((draft) => {
+        delete draft.ollamaSettings;
+      });
 
       const settings = await getOllamaSettings();
 
@@ -70,7 +72,6 @@ describe('settings', () => {
       });
 
       // Verify settings were saved
-      await testDb.read();
       expect(testDb.data.ollamaSettings).toEqual(settings);
     });
   });
@@ -96,20 +97,20 @@ describe('settings', () => {
       });
 
       // Verify settings were saved
-      await testDb.read();
       expect(testDb.data.ollamaSettings).toEqual(updated);
     });
 
     it('should update partial settings', async () => {
-      // Set initial settings
-      testDb.data.ollamaSettings = {
-        enabled: false,
-        host: 'localhost',
-        port: 11434,
-        model: 'llama3',
-        timeout: 120000,
-      };
-      await testDb.write();
+      testDb.update((draft) => {
+        // Set initial settings
+        draft.ollamaSettings = {
+          enabled: false,
+          host: 'localhost',
+          port: 11434,
+          model: 'llama3',
+          timeout: 120000,
+        };
+      });
 
       const updates: Partial<OllamaSettings> = {
         enabled: true,
@@ -175,15 +176,16 @@ describe('settings', () => {
     });
 
     it('should throw error for empty host (empty string)', async () => {
-      // First set up initial settings
-      testDb.data.ollamaSettings = {
-        enabled: false,
-        host: 'localhost',
-        port: 11434,
-        model: 'llama3',
-        timeout: 120000,
-      };
-      await testDb.write();
+      testDb.update((draft) => {
+        // First set up initial settings
+        draft.ollamaSettings = {
+          enabled: false,
+          host: 'localhost',
+          port: 11434,
+          model: 'llama3',
+          timeout: 120000,
+        };
+      });
 
       const updates: Partial<OllamaSettings> = {
         host: '', // Empty string should fail
@@ -193,15 +195,16 @@ describe('settings', () => {
     });
 
     it('should throw error for empty host (whitespace only)', async () => {
-      // First set up initial settings
-      testDb.data.ollamaSettings = {
-        enabled: false,
-        host: 'localhost',
-        port: 11434,
-        model: 'llama3',
-        timeout: 120000,
-      };
-      await testDb.write();
+      testDb.update((draft) => {
+        // First set up initial settings
+        draft.ollamaSettings = {
+          enabled: false,
+          host: 'localhost',
+          port: 11434,
+          model: 'llama3',
+          timeout: 120000,
+        };
+      });
 
       const updates: Partial<OllamaSettings> = {
         host: '   ', // Whitespace only should fail
@@ -211,15 +214,16 @@ describe('settings', () => {
     });
 
     it('should throw error for empty model (empty string)', async () => {
-      // First set up initial settings
-      testDb.data.ollamaSettings = {
-        enabled: false,
-        host: 'localhost',
-        port: 11434,
-        model: 'llama3',
-        timeout: 120000,
-      };
-      await testDb.write();
+      testDb.update((draft) => {
+        // First set up initial settings
+        draft.ollamaSettings = {
+          enabled: false,
+          host: 'localhost',
+          port: 11434,
+          model: 'llama3',
+          timeout: 120000,
+        };
+      });
 
       const updates: Partial<OllamaSettings> = {
         model: '', // Empty string should fail
@@ -229,15 +233,16 @@ describe('settings', () => {
     });
 
     it('should throw error for empty model (whitespace only)', async () => {
-      // First set up initial settings
-      testDb.data.ollamaSettings = {
-        enabled: false,
-        host: 'localhost',
-        port: 11434,
-        model: 'llama3',
-        timeout: 120000,
-      };
-      await testDb.write();
+      testDb.update((draft) => {
+        // First set up initial settings
+        draft.ollamaSettings = {
+          enabled: false,
+          host: 'localhost',
+          port: 11434,
+          model: 'llama3',
+          timeout: 120000,
+        };
+      });
 
       const updates: Partial<OllamaSettings> = {
         model: '   ', // Whitespace only should fail
@@ -247,8 +252,9 @@ describe('settings', () => {
     });
 
     it('should use defaults when updating from empty database', async () => {
-      testDb.data.ollamaSettings = undefined;
-      await testDb.write();
+      testDb.update((draft) => {
+        delete draft.ollamaSettings;
+      });
 
       const updates: Partial<OllamaSettings> = {
         enabled: true,
