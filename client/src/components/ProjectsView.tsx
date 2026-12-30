@@ -5,7 +5,7 @@ import { AddRepoModal } from './AddRepoModal';
 import { ConfirmationDialog } from './common/ConfirmationDialog';
 import { useApp } from '../hooks/useApp';
 import { useNotifications } from '../context/NotificationContext';
-import { getRepositories } from '../api';
+import type { Repository } from '../api';
 
 export function ProjectsView() {
   const navigate = useNavigate();
@@ -34,14 +34,9 @@ export function ProjectsView() {
     repositoryId: string | null;
   }>({ open: false, repositoryId: null });
 
-  const handleUploadSuccess = async () => {
+  const handleRepositoryAdded = async (repository: Repository) => {
     await refreshData();
-    // Get fresh repositories after upload
-    const updatedRepos = await getRepositories();
-    if (updatedRepos.length > 0) {
-      const repo = updatedRepos[updatedRepos.length - 1];
-      navigate({ to: '/dashboard/$repoId', params: { repoId: repo.id } });
-    }
+    navigate({ to: '/dashboard/$repoId', params: { repoId: repository.id } });
   };
 
   const handleAddProjectSubmit = async (name: string, description?: string) => {
@@ -104,7 +99,7 @@ export function ProjectsView() {
           setIsAddingRepository(false);
           setSelectedProjectId(null);
         }}
-        onSuccess={handleUploadSuccess}
+        onSuccess={handleRepositoryAdded}
         projectId={selectedProjectId || undefined}
       />
 

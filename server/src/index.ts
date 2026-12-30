@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import projectsRouter from './routes/projects.js';
 import repositoriesRouter from './routes/repositories.js';
+import cloneRouter from './routes/clone.js';
 import uploadRouter from './routes/upload.js';
 import analyticsRouter from './routes/analytics.js';
 import cacheRouter from './routes/cache.js';
@@ -22,6 +23,7 @@ app.use(express.json());
 
 // Routes
 app.use('/projects', projectsRouter);
+app.use('/repositories/clone', cloneRouter);
 app.use('/repositories', repositoriesRouter);
 app.use('/upload', uploadRouter);
 app.use('/cache', cacheRouter);

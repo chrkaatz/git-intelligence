@@ -82,6 +82,7 @@ Currently it works only on local machines.
 ### Project Management
 
 - **Multi-Project Support**: Organize repositories into projects
+- **Clone by URL**: Add a repository from GitHub, GitLab or any other Git server by its address
 - **Repository Upload**: Upload ZIP archives of Git repositories for analysis
 - **Path-Based Analysis**: Analyze local Git repositories by path
 - **Caching**: Intelligent caching of analysis results for faster performance
@@ -230,7 +231,7 @@ docker compose up --build
 
 - Frontend (Nginx + built app): `http://localhost:5173`
 - Backend API: `http://localhost:3001`
-- Note: path-based repository analysis inside Docker only works for paths visible inside the server container; ZIP upload works out of the box.
+- Note: path-based repository analysis inside Docker only works for paths visible inside the server container; public repositories by URL and ZIP upload work out of the box. Private repositories by URL need the SSH setup below.
 
 To stop:
 
@@ -289,11 +290,16 @@ docker compose -f docker-compose.yml -f docker-compose.ssh.yml -f docker-compose
 ### Adding Repositories
 
 1. **Create a Project**: Navigate to the Projects page and create a new project
-2. **Upload Repository**:
+2. **Add by URL**:
+   - Paste the HTTPS or SSH address, like `https://github.com/owner/repository.git`
+   - Private repositories work if `git clone` works in a terminal without asking for a password. Passwords and tokens in the address are refused, as they would be stored
+   - The clone includes all branches and is stored in the upload directory. It is deleted when you remove the repository
+   - Use the fetch button to get new commits
+3. **Upload Repository**:
    - Select a project
    - Upload a ZIP archive containing a Git repository
    - The system will automatically extract and detect the repository
-3. **Add by Path**:
+4. **Add by Path**:
    - Provide the absolute path to a local Git repository
    - The repository will be linked to your project
 
@@ -418,7 +424,7 @@ The app has no login and is made to run on your own computer:
 
 - The ports are only open to your computer, and the server refuses requests from other websites.
 - To open it to a network that you trust, set `BIND_ADDRESS=0.0.0.0` and `ALLOWED_HOSTS` to the names or addresses you use, for example `ALLOWED_HOSTS=nas.local,192.168.1.5`. With Docker Compose, set both in `.env`.
-- Git settings and hooks that can run commands are removed from uploaded repositories. Repositories that are added by path stay as they are, so only add ones you trust.
+- Git settings and hooks that can run commands are removed from uploaded and cloned repositories. Repositories that are added by path stay as they are, so only add ones you trust.
 
 ### Database
 
@@ -443,6 +449,9 @@ The app has no login and is made to run on your own computer:
 - `GET /repositories/:id` - Get repository by ID
 - `POST /repositories` - Add repository
 - `DELETE /repositories/:id` - Remove repository
+- `POST /repositories/clone` - Clone a repository (`projectId`, `url`, optional `name`). Answers right away with the `id` of the clone
+- `GET /repositories/clone/:id` - Progress of a clone, and the repository when it is done
+- `DELETE /repositories/clone/:id` - Cancel a clone
 - `POST /upload` - Upload ZIP archive
 
 ### Analytics

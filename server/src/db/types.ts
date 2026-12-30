@@ -6,6 +6,7 @@ export interface Repository {
   projectId: string;
   path: string;
   name: string;
+  url?: string; // Set if it was cloned from there
   order?: number; // Order for sorting repositories within a project (lower numbers appear first)
   branchingStrategy?: BranchingStrategy; // Detected if not set
   createdAt?: string;

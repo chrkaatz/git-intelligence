@@ -4,6 +4,10 @@
 
 ### ✨ Highlights
 
+- **Add Repositories by URL**
+  - Clones a repository from GitHub, GitLab or any other Git server, with progress and a cancel button.
+  - Private repositories use the login that Git already has on the computer.
+  - After a repository was added, the app opens that one instead of the last one in the list.
 - **JaCoCo Coverage Support**
   - Risk Analytics coverage overlay now supports JaCoCo XML reports in addition to LCOV.
   - Added common-path discovery for Maven/Gradle report locations plus recursive fallback search.

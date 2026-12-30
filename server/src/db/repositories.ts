@@ -35,7 +35,8 @@ export async function addRepository(
   projectId: string,
   repoPath: string,
   name?: string,
-  replace?: boolean
+  replace?: boolean,
+  url?: string
 ): Promise<Repository> {
   const database = await getDb();
   const repositories = database.data.repositories;
@@ -78,6 +79,7 @@ export async function addRepository(
     projectId,
     path: repoPath,
     name: repoName,
+    ...(url ? { url } : {}),
     order: maxOrder + 1,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

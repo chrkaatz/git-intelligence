@@ -14,6 +14,7 @@ This document provides essential context and guidelines for AI assistants workin
 - **File Composition**: Language distribution via file extension charts
 - **Growth Tracking**: Lines of Code (LOC) history over time
 - **Multi-Project Support**: Manage projects containing multiple Git repositories
+- **Clone by URL**: Clone repositories from a Git server in the background
 - **Repository Upload**: Upload ZIP archives of Git repositories for analysis
 - **Repository Sync**: Fetch latest changes from local Git repositories with automatic cache invalidation
 - **Developer Analytics**: Detailed contributor metrics including activity patterns, churn, fix/revert ratios, and longitudinal patterns
@@ -160,6 +161,7 @@ src/
 ├── git/                      # Git analysis modules
 │   ├── index.ts             # Re-exports all git analysis functions
 │   ├── types.ts             # TypeScript interfaces for all analytics
+│   ├── clone.ts             # Clones by URL, with progress and cancel. Runs git without createGit, see there
 │   ├── uploadedRepository.ts # Removes settings and hooks that run commands from uploads
 │   ├── dateRange.ts         # Date range of the current request, for git logs and cache keys
 │   ├── branch.ts            # Branch of the current request, for git logs, files and cache keys
@@ -183,6 +185,7 @@ src/
 │   ├── localOnly.ts         # Refuses requests from other websites and hosts
 │   └── errorHandler.ts
 ├── routes/                   # API route handlers
+│   ├── clone.ts             # /repositories/clone
 │   ├── settings.ts          # Settings management (Ollama configuration)
 │   ├── socialNetwork.ts     # Social network analysis
 │   ├── utils.ts             # Shared utility functions
@@ -291,6 +294,8 @@ src/
      - `POST /repositories` - Add repository (requires projectId, path, optional name, replace flag)
      - `POST /repositories/:id/fetch` - Fetch latest changes from remote (local repos only)
      - `DELETE /repositories/:id` - Remove repository
+     - `POST /repositories/clone` - Clone in the background (requires projectId, url, optional name)
+     - `GET /repositories/clone/:id` / `DELETE /repositories/clone/:id` - Progress / cancel
    - **Upload**:
      - `POST /upload` - Upload ZIP archive (multipart/form-data, requires projectId)
    - **Analytics** (all support `?refresh=true` to bypass cache, `since` / `until` as `YYYY-MM-DD`, and `branch` as a name or `:default`):
@@ -635,7 +640,7 @@ Dependabot groups minor and patch updates (`.github/dependabot.yml`), and the `m
 ### Security
 
 - There is no login. The server binds to `BIND_ADDRESS` (default `127.0.0.1`), and `localOnly` refuses requests whose host or origin is not local or in `ALLOWED_HOSTS`
-- Uploaded repositories are not trusted: call `secureUploadedRepository` before any git command in a newly extracted one. Only the settings in its list are kept
+- Uploaded and cloned repositories are not trusted: call `secureUploadedRepository` before any other git command in a new one. Only the settings in its list are kept
 
 ### Dark Mode
 
@@ -762,7 +767,6 @@ When implementing new features or making significant changes, always update the 
 - Background job processing for large analyses
 - Enhanced AI analysis prompts with more context
 - Streaming AI responses for better UX
-- Repository cloning from remote URLs (GitHub, GitLab, etc.)
 
 ---
 

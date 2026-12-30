@@ -1,11 +1,30 @@
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, FolderGit2 } from 'lucide-react';
-import { uploadRepository, addRepository } from '../api';
+import {
+  addRepository,
+  cancelClone,
+  getCloneStatus,
+  startClone,
+  uploadRepository,
+  type CloneStatus,
+  type Repository,
+} from '../api';
+
+type Mode = 'clone' | 'upload' | 'local';
+
+const MODES: { mode: Mode; label: string; submit: string; submitting: string }[] = [
+  { mode: 'clone', label: 'From URL', submit: 'Clone Repository', submitting: 'Cloning…' },
+  { mode: 'upload', label: 'Upload ZIP', submit: 'Upload Repository', submitting: 'Uploading…' },
+  { mode: 'local', label: 'Local Folder', submit: 'Add Repository', submitting: 'Adding…' },
+];
+
+const CLONE_POLL_MS = 1000;
+const CLONE_POLL_MAX_FAILURES = 5;
 
 interface AddRepoModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (repository: Repository) => void;
   projectId?: string;
 }
 
@@ -22,10 +41,64 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [mode, setMode] = useState<'upload' | 'local'>('upload');
+  const [mode, setMode] = useState<Mode>('clone');
+  const [repositoryUrl, setRepositoryUrl] = useState('');
+  const [cloneStatus, setCloneStatus] = useState<CloneStatus | null>(null);
+  // The clone that is waited for. Another object or null means that it was given up.
+  const currentClone = useRef<{ id?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // The server finishes the clone, but this must not open its dashboard on another page
+  useEffect(
+    () => () => {
+      currentClone.current = null;
+    },
+    []
+  );
+
   if (!isOpen) return null;
+
+  const isCloning = isSubmitting && mode === 'clone';
+  const labels = MODES.find((m) => m.mode === mode)!;
+  const isComplete = {
+    clone: !!repositoryUrl.trim(),
+    upload: !!selectedFile,
+    local: !!repositoryPath.trim(),
+  }[mode];
+
+  // Null if it was cancelled
+  const clone = async (project: string, name?: string): Promise<Repository | null> => {
+    const current: { id?: string } = {};
+    currentClone.current = current;
+    const isCurrent = () => currentClone.current === current;
+
+    let status = await startClone(project, repositoryUrl.trim(), name);
+    current.id = status.id;
+    if (!isCurrent()) {
+      await cancelClone(status.id);
+      return null;
+    }
+
+    let failures = 0;
+    while (status.status === 'running') {
+      setCloneStatus(status);
+      await new Promise((resolve) => setTimeout(resolve, CLONE_POLL_MS));
+      if (!isCurrent()) return null;
+      try {
+        status = await getCloneStatus(status.id);
+        failures = 0;
+      } catch (err) {
+        if ((err as { response?: { status?: number } }).response?.status === 404) {
+          throw new Error('The server was restarted while it cloned the repository. Try again.');
+        }
+        if (++failures >= CLONE_POLL_MAX_FAILURES) throw err;
+      }
+      if (!isCurrent()) return null;
+    }
+    if (status.status === 'cancelled') return null;
+    if (!status.repository) throw new Error(status.error || 'Failed to clone repository');
+    return status.repository;
+  };
 
   const processFile = (file: File) => {
     // Validate file type
@@ -53,6 +126,8 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
     setSelectedFile(null);
     setRepositoryName('');
     setRepositoryPath('');
+    setRepositoryUrl('');
+    setCloneStatus(null);
     setReplaceExisting(false);
     setError(null);
     if (fileInputRef.current) {
@@ -69,37 +144,50 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
     try {
       const name = repositoryName.trim() || undefined;
 
-      if (mode === 'upload') {
+      let repository: Repository;
+
+      if (mode === 'clone') {
+        const cloned = await clone(projectId, name);
+        if (!cloned) return;
+        repository = cloned;
+      } else if (mode === 'upload') {
         if (!selectedFile) {
           setError('Please select a ZIP file to upload');
           return;
         }
-        await uploadRepository(selectedFile, projectId, name, replaceExisting);
+        repository = await uploadRepository(selectedFile, projectId, name, replaceExisting);
       } else {
         const trimmedPath = repositoryPath.trim();
         if (!trimmedPath) {
           setError('Please enter a repository folder path');
           return;
         }
-        await addRepository(projectId, trimmedPath, name, replaceExisting);
+        repository = await addRepository(projectId, trimmedPath, name, replaceExisting);
       }
 
       resetForm();
-      onSuccess();
+      onSuccess(repository);
       onClose();
     } catch (err: unknown) {
       const errorMessage =
         (err as { response?: { data?: { error?: string } }; message?: string })?.response?.data
           ?.error ||
         (err as { message?: string })?.message ||
-        (mode === 'upload' ? 'Failed to upload repository' : 'Failed to add repository');
+        { clone: 'Failed to clone', upload: 'Failed to upload', local: 'Failed to add' }[mode] +
+          ' repository';
       setError(errorMessage);
     } finally {
+      setCloneStatus(null);
       setIsSubmitting(false);
     }
   };
 
   const handleCancel = () => {
+    const cloneId = currentClone.current?.id;
+    currentClone.current = null;
+    if (isCloning && cloneId) {
+      cancelClone(cloneId).catch((err) => console.error('Failed to cancel the clone:', err));
+    }
     resetForm();
     onClose();
   };
@@ -115,8 +203,9 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
   };
 
   const handleBackdropClick = (e: React.MouseEvent) => {
-    // Only close if clicking directly on the backdrop, not on any child elements
-    if (e.target === e.currentTarget) {
+    // Only close if clicking directly on the backdrop, not on any child elements. A click next to
+    // the dialog is too easily made to cancel a long clone.
+    if (e.target === e.currentTarget && !isCloning) {
       handleCancel();
     }
   };
@@ -186,34 +275,25 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
           Add Repository to Project
         </h3>
         <div className="mb-4 flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-sm dark:border-gray-700 dark:bg-gray-900">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('upload');
-              setError(null);
-            }}
-            className={`flex-1 rounded-md px-3 py-2 font-medium transition-colors ${
-              mode === 'upload'
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white'
-                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
-            }`}
-          >
-            Upload ZIP
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('local');
-              setError(null);
-            }}
-            className={`flex-1 rounded-md px-3 py-2 font-medium transition-colors ${
-              mode === 'local'
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white'
-                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
-            }`}
-          >
-            Use Local Folder
-          </button>
+          {MODES.map(({ mode: value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              disabled={isSubmitting}
+              onClick={() => {
+                setMode(value);
+                setError(null);
+              }}
+              className={`flex-1 rounded-md px-3 py-2 font-medium transition-colors disabled:cursor-not-allowed ${
+                mode === value
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white'
+                  : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <form onSubmit={handleSubmit}>
           {error && (
@@ -250,9 +330,58 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
               disabled={!projectId || isSubmitting}
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Leave empty to use the archive filename or folder name
+              Leave empty to use the name from the address, archive or folder
             </p>
           </div>
+          {mode === 'clone' && (
+            <div className="mb-6">
+              <label
+                htmlFor="repository-url"
+                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
+                Repository URL *
+              </label>
+              <input
+                id="repository-url"
+                type="text"
+                value={repositoryUrl}
+                onChange={(e) => {
+                  setRepositoryUrl(e.target.value);
+                  setError(null);
+                }}
+                placeholder="https://github.com/owner/repository.git"
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                disabled={!projectId || isSubmitting}
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                HTTPS or SSH. Private repositories work if Git on the server machine has access to
+                them.
+              </p>
+              {isCloning && (
+                <div className="mt-4">
+                  <div className="mb-1 flex justify-between text-xs text-gray-600 dark:text-gray-300">
+                    <span>{cloneStatus?.step ?? 'Connecting'}</span>
+                    {cloneStatus?.progress !== undefined && <span>{cloneStatus.progress}%</span>}
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Clone progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={cloneStatus?.progress}
+                    className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+                  >
+                    <div
+                      className="h-full rounded-full bg-blue-600"
+                      style={{ width: `${cloneStatus?.progress ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {mode === 'local' && (
             <div className="mb-4">
               <label
@@ -373,7 +502,7 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
                 e.stopPropagation();
                 handleCancel();
               }}
-              disabled={isSubmitting}
+              disabled={isSubmitting && !isCloning}
               className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
@@ -383,22 +512,16 @@ export const AddRepoModal: React.FC<AddRepoModalProps> = ({
               onClick={(e) => {
                 e.stopPropagation();
               }}
-              disabled={
-                !projectId ||
-                isSubmitting ||
-                (mode === 'upload' ? !selectedFile : !repositoryPath.trim())
-              }
+              disabled={!projectId || isSubmitting || !isComplete}
               className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {mode === 'upload' ? 'Uploading…' : 'Adding…'}
+                  {labels.submitting}
                 </>
-              ) : mode === 'upload' ? (
-                'Upload Repository'
               ) : (
-                'Add Repository'
+                labels.submit
               )}
             </button>
           </div>

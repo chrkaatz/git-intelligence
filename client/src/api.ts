@@ -121,6 +121,7 @@ export interface Repository {
   projectId: string;
   path: string;
   name: string;
+  url?: string; // Set if it was cloned from there
   order?: number; // Order for sorting repositories within a project (lower numbers appear first)
   createdAt?: string;
   updatedAt?: string;
@@ -192,6 +193,33 @@ export const addRepository = async (
 ): Promise<Repository> => {
   const response = await api.post('/repositories', { projectId, path, name, replace });
   return response.data;
+};
+
+export interface CloneStatus {
+  id: string;
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
+  step?: string;
+  progress?: number; // Percentage of the step
+  error?: string;
+  repository?: Repository;
+}
+
+export const startClone = async (
+  projectId: string,
+  url: string,
+  name?: string
+): Promise<CloneStatus> => {
+  const response = await api.post('/repositories/clone', { projectId, url, name });
+  return response.data;
+};
+
+export const getCloneStatus = async (id: string): Promise<CloneStatus> => {
+  const response = await api.get(`/repositories/clone/${id}`);
+  return response.data;
+};
+
+export const cancelClone = async (id: string): Promise<void> => {
+  await api.delete(`/repositories/clone/${id}`);
 };
 
 export const removeRepository = async (id: string): Promise<void> => {

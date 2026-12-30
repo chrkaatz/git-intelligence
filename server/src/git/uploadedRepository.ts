@@ -1,7 +1,7 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { EXTRACTED_SUFFIX, getUploadDir } from '../config/uploads.js';
+import { EXTRACTED_SUFFIX, getUploadDir, PARTIAL_SUFFIX } from '../config/uploads.js';
 
 // Git settings can name commands that git runs, such as core.sshCommand. An uploaded repository
 // only keeps the ones that are needed to read and fetch it.
@@ -13,7 +13,7 @@ const KEPT_SETTINGS = [
 ];
 
 // No ext::command and no paths on this computer
-const REMOTE_URL = /^(https?|ssh|git):\/\/[^-]|^[\w.][\w.@-]+:[^:\\/-]/i;
+export const REMOTE_URL = /^(https?|ssh|git):\/\/[^-]|^[\w.][\w.@-]+:[^:\\/-]/i;
 
 // Submodules have their own settings, so git must not go into them
 const ADDED_SETTINGS: [string, string][] = [
@@ -63,19 +63,23 @@ export function secureUploadedRepository(repoPath: string): void {
 }
 
 /**
- * Secures the repositories that were uploaded before this was done on upload
+ * Secures the repositories that were uploaded before this was done on upload, and removes the
+ * clones that were not finished when the server was stopped
  */
 export function secureExistingUploads(): void {
   const uploadDir = getUploadDir();
   if (!fs.existsSync(uploadDir)) return;
 
   for (const folder of fs.readdirSync(uploadDir)) {
-    if (!folder.endsWith(EXTRACTED_SUFFIX)) continue;
     try {
+      if (folder.endsWith(PARTIAL_SUFFIX)) {
+        fs.rmSync(path.join(uploadDir, folder), { recursive: true, force: true });
+      }
+      if (!folder.endsWith(EXTRACTED_SUFFIX)) continue;
       const repoPath = findUploadedRepository(path.join(uploadDir, folder));
       if (repoPath) secureUploadedRepository(repoPath);
     } catch (error) {
-      console.error(`Failed to secure uploaded repository ${folder}:`, error);
+      console.error(`Failed to secure or remove ${folder}:`, error);
     }
   }
 }
