@@ -68,6 +68,39 @@ describe('developerAnalytics', () => {
       expect(result.longitudinalPatterns).toBeDefined();
     });
 
+    it('should count commits with any signature status', async () => {
+      const statuses = ['G', 'B', 'U', 'X', 'Y', 'R', 'E', 'N'];
+
+      const mockGit = {
+        checkIsRepo: vi.fn().mockResolvedValue(true),
+        log: vi.fn().mockResolvedValue({
+          total: statuses.length,
+          all: [],
+        }),
+        raw: vi
+          .fn()
+          .mockResolvedValue(
+            statuses
+              .map(
+                (status, i) =>
+                  `${String(i).repeat(40)}|John Doe|john@example.com|2024-01-01T10:00:00Z|${status}|Change\n` +
+                  '2\t1\tfile1.ts\n'
+              )
+              .join('')
+          ),
+      };
+
+      vi.mocked(simpleGit).mockReturnValue(mockGit as any);
+
+      const result = await getDeveloperAnalytics('/test/repo', false);
+
+      expect(result.authors).toHaveLength(1);
+      expect(result.authors[0].commits).toBe(statuses.length);
+      expect(result.authors[0].linesAdded).toBe(2 * statuses.length);
+      // Only signatures that git could verify count as signed
+      expect(result.authors[0].signedCommits).toBe(2);
+    });
+
     it('should detect fix commits', async () => {
       const hash = 'a'.repeat(40);
 

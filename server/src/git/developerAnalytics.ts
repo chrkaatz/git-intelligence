@@ -110,7 +110,7 @@ export async function getDeveloperAnalytics(
 
       // Check if this is a commit header line (hash|name|email|date|gpg|message)
       // The format should be: 40-char hash, then |, then fields
-      const commitMatch = line.match(/^([a-f0-9]{40})\|(.+)\|(.+)\|(.+)\|([UGBNX])\|(.+)$/);
+      const commitMatch = line.match(/^([a-f0-9]{40})\|(.+)\|(.+)\|(.+)\|([GBUXYREN])\|(.+)$/);
       if (commitMatch) {
         const [, , authorName, authorEmail, dateStr, gpgStatus, commitMessage] = commitMatch;
         let date: Date;
