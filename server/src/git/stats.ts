@@ -102,11 +102,9 @@ export async function getStats(repoPath: string, useCache: boolean = true) {
     for (const line of lines) {
       const trimmed = line.trim();
 
-      // Empty line separates commits
-      if (!trimmed) {
-        inCommit = false;
-        continue;
-      }
+      // Git also prints an empty line between a commit's date and its numstat lines,
+      // so an empty line does not end the commit
+      if (!trimmed) continue;
 
       // Date line - marks the start of a new commit
       const dateMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);

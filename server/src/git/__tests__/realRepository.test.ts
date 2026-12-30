@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRepositoryEvolution } from '../repositoryEvolution';
+import { getStats } from '../stats';
 
 // These tests run real git, so that they see its exact output format.
 vi.mock('../../db');
@@ -42,6 +43,21 @@ describe('analysis of a real repository', () => {
 
   afterEach(() => {
     fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('should build the LOC history from every day with commits', async () => {
+    commit(10, 'first', '2024-01-01T12:00:00+0000');
+    commit(30, 'second', '2024-01-02T12:00:00+0000');
+    commit(25, 'third', '2024-01-02T13:00:00+0000');
+    commit(5, 'fourth', '2024-01-04T12:00:00+0000');
+
+    const { locHistory } = await getStats(repo, false);
+
+    expect(locHistory).toEqual([
+      { date: '2024-01-01', loc: 10 },
+      { date: '2024-01-02', loc: 25 },
+      { date: '2024-01-04', loc: 5 },
+    ]);
   });
 
   it('should list lightweight, annotated and shared tags with their commits', async () => {
