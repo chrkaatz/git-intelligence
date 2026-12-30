@@ -13,6 +13,8 @@
 - **Date Range Filter**
   - Every analytics page can be limited to a period, like the last 6 months or your own dates. The endpoints take `since` and `until`.
   - Repository evolution shows the whole history by default instead of the last 12 months. It no longer keeps a copy of the file list for every day, which was the reason for the limit.
+- **Branch Filter**
+  - Every analytics page can be limited to the default branch, or to any branch of a repository, so that abandoned branches and unmerged work don't count. The endpoints take `branch`.
 - **"Analyze All" Survives Restarts**
   - Jobs that are not finished continue after a restart of the server, and the page keeps showing their progress. A job that stops the server three times is given up.
 - **`.mailmap` Support**

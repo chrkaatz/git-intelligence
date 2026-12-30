@@ -8,7 +8,9 @@ import {
   reorderProjects,
   getRepositories,
 } from '../db.js';
+import { getBranch } from '../git/branch.js';
 import { getDateRange } from '../git/dateRange.js';
+import { branch } from '../middleware/branch.js';
 import { dateRange } from '../middleware/dateRange.js';
 import { startAnalyzeAll } from '../queue/analyzeAll.js';
 
@@ -84,24 +86,29 @@ router.post('/reorder', async (req: Request, res: Response) => {
 });
 
 // Run all analyses for a project (batch for all repositories)
-router.post('/:id/analyze-all', dateRange, async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const project = await getProject(req.params.id);
-    if (!project) {
-      return res.status(404).json({ error: 'Project not found' });
+router.post(
+  '/:id/analyze-all',
+  dateRange,
+  branch,
+  async (req: Request<{ id: string }>, res: Response) => {
+    try {
+      const project = await getProject(req.params.id);
+      if (!project) {
+        return res.status(404).json({ error: 'Project not found' });
+      }
+      if ((await getRepositories(project.id)).length === 0) {
+        return res.status(400).json({ error: 'Project has no repositories' });
+      }
+      const jobId = await startAnalyzeAll({ projectId: project.id }, getDateRange(), getBranch());
+      res.json({ jobId, status: 'pending', projectName: project.name });
+    } catch (error: any) {
+      console.error('Error starting project analyze-all:', error);
+      res.status(500).json({
+        error: 'Failed to start project analysis',
+        details: error.message,
+      });
     }
-    if ((await getRepositories(project.id)).length === 0) {
-      return res.status(400).json({ error: 'Project has no repositories' });
-    }
-    const jobId = await startAnalyzeAll({ projectId: project.id }, getDateRange());
-    res.json({ jobId, status: 'pending', projectName: project.name });
-  } catch (error: any) {
-    console.error('Error starting project analyze-all:', error);
-    res.status(500).json({
-      error: 'Failed to start project analysis',
-      details: error.message,
-    });
   }
-});
+);
 
 export default router;

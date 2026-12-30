@@ -1,3 +1,4 @@
+import { getBranchArgs } from './branch.js';
 import { createGit } from './client.js';
 import { getAnalysisDate, getDateRange, getDateRangeArgs } from './dateRange.js';
 import {
@@ -78,7 +79,7 @@ export async function getRiskAnalytics(
     // Get commit history with author info for ownership diversity
     const numstatRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aE|%ad',
@@ -300,7 +301,7 @@ export async function getRiskAnalytics(
     // so it ignores where the date range starts.
     const trendNumstatRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs({ until: getDateRange().until }),
       '--numstat',
       '--pretty=format:%H|%ad',

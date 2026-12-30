@@ -96,6 +96,7 @@ export interface AnalyzeAllJob {
   repoId?: string;
   projectId?: string;
   range: DateRange;
+  branch?: string; // All branches if not set
   attempts: number; // How often a server started it
 }
 

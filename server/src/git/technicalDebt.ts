@@ -1,4 +1,5 @@
 import type { SimpleGit } from 'simple-git';
+import { getBranchArgs, getBranchCommit, getFilesCommit, listFiles } from './branch.js';
 import { createGit } from './client.js';
 import { getDateRangeArgs } from './dateRange.js';
 import {
@@ -135,7 +136,7 @@ async function detectCommentedOutCode(
     // This is a reasonable limit for technical debt detection
     const logRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '-100', // Limit to last 100 commits
       '--pretty=format:%H|%ad|%s',
@@ -248,7 +249,7 @@ async function detectHugeCommits(repoPath: string, git: SimpleGit): Promise<Huge
   try {
     const logRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
@@ -353,7 +354,7 @@ async function detectWipCommits(repoPath: string, git: SimpleGit): Promise<WipCo
   try {
     const logRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
@@ -403,7 +404,7 @@ async function detectQuickFixCommits(repoPath: string, git: SimpleGit): Promise<
   try {
     const logRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
@@ -444,6 +445,31 @@ async function detectQuickFixCommits(repoPath: string, git: SimpleGit): Promise<
   return quickFixCommits.slice(0, 100);
 }
 
+async function getFileSizes(
+  repoPath: string,
+  git: SimpleGit
+): Promise<{ file: string; size: number }[]> {
+  const commit = await getBranchCommit(git);
+  if (commit) {
+    // One line per file: mode type hash size\tfile
+    const tree = await git.raw(['ls-tree', '-r', '-l', commit]);
+    return tree.split('\n').flatMap((line) => {
+      const [info, file] = line.split('\t');
+      // The size of a submodule is "-"
+      return file ? [{ file, size: Number(info.split(/\s+/)[3]) || 0 }] : [];
+    });
+  }
+  const files = (await listFiles(git)).split('\n').filter((file) => file.trim());
+  return files.flatMap((file) => {
+    try {
+      const stats = fs.statSync(path.join(repoPath, file));
+      return stats.isFile() ? [{ file, size: stats.size }] : [];
+    } catch {
+      return []; // Deleted, but not committed yet
+    }
+  });
+}
+
 /**
  * Detect large binary files
  */
@@ -454,67 +480,61 @@ async function detectLargeBinaryFiles(
   const largeBinaryFiles: LargeBinaryFile[] = [];
 
   try {
-    // Get all files in the repository
-    const filesRaw = await git.raw(['ls-files']);
-    const files = filesRaw.split('\n').filter((f) => f.trim());
-
-    for (const file of files) {
-      const filePath = path.join(repoPath, file);
+    const filesCommit = await getFilesCommit(git);
+    for (const { file, size } of await getFileSizes(repoPath, git)) {
       try {
-        if (fs.existsSync(filePath)) {
-          const stats = fs.statSync(filePath);
-          if (stats.isFile() && stats.size >= LARGE_BINARY_THRESHOLD.LOW) {
-            // Check if it's likely a binary file
-            const ext = path.extname(file).toLowerCase();
-            const binaryExtensions = [
-              '.jpg',
-              '.jpeg',
-              '.png',
-              '.gif',
-              '.pdf',
-              '.zip',
-              '.tar',
-              '.gz',
-              '.exe',
-              '.dll',
-              '.so',
-              '.dylib',
-              '.bin',
-              '.dat',
-            ];
+        if (size >= LARGE_BINARY_THRESHOLD.LOW) {
+          // Check if it's likely a binary file
+          const ext = path.extname(file).toLowerCase();
+          const binaryExtensions = [
+            '.jpg',
+            '.jpeg',
+            '.png',
+            '.gif',
+            '.pdf',
+            '.zip',
+            '.tar',
+            '.gz',
+            '.exe',
+            '.dll',
+            '.so',
+            '.dylib',
+            '.bin',
+            '.dat',
+          ];
 
-            // Get when this file was added
-            const logRaw = await git.raw([
-              'log',
-              '--diff-filter=A',
-              '--format=%H|%ad',
-              '--date=iso',
-              '--',
+          // Get when this file was added
+          const logRaw = await git.raw([
+            'log',
+            filesCommit,
+            '--diff-filter=A',
+            '--format=%H|%ad',
+            '--date=iso',
+            '--',
+            file,
+          ]);
+          const firstLine = logRaw.split('\n')[0];
+          let commitHash = '';
+          let commitDate = '';
+
+          if (firstLine) {
+            const match = firstLine.match(/^([a-f0-9]{40})\|(.+)$/);
+            if (match) {
+              commitHash = match[1];
+              commitDate = match[2];
+            }
+          }
+
+          if (binaryExtensions.includes(ext) || size >= LARGE_BINARY_THRESHOLD.MEDIUM) {
+            largeBinaryFiles.push({
               file,
-            ]);
-            const firstLine = logRaw.split('\n')[0];
-            let commitHash = '';
-            let commitDate = '';
-
-            if (firstLine) {
-              const match = firstLine.match(/^([a-f0-9]{40})\|(.+)$/);
-              if (match) {
-                commitHash = match[1];
-                commitDate = match[2];
-              }
-            }
-
-            if (binaryExtensions.includes(ext) || stats.size >= LARGE_BINARY_THRESHOLD.MEDIUM) {
-              largeBinaryFiles.push({
-                file,
-                commitHash,
-                commitDate,
-                sizeBytes: stats.size,
-                sizeMB: stats.size / (1024 * 1024),
-                fileType: ext || 'unknown',
-                riskLevel: getRiskLevel(stats.size, LARGE_BINARY_THRESHOLD),
-              });
-            }
+              commitHash,
+              commitDate,
+              sizeBytes: size,
+              sizeMB: size / (1024 * 1024),
+              fileType: ext || 'unknown',
+              riskLevel: getRiskLevel(size, LARGE_BINARY_THRESHOLD),
+            });
           }
         }
       } catch {
@@ -540,7 +560,8 @@ async function detectVendoredCodeGrowth(
 
   try {
     // Find vendored directories
-    const filesRaw = await git.raw(['ls-files']);
+    const filesCommit = await getFilesCommit(git);
+    const filesRaw = await listFiles(git);
     const files = filesRaw.split('\n').filter((f) => f.trim());
 
     const vendoredDirs = new Set<string>();
@@ -561,7 +582,14 @@ async function detectVendoredCodeGrowth(
     for (const dir of vendoredDirs) {
       try {
         // Get initial size (first commit with this directory)
-        const initialLog = await git.raw(['log', '--reverse', '--format=%H', '--', dir]);
+        const initialLog = await git.raw([
+          'log',
+          filesCommit,
+          '--reverse',
+          '--format=%H',
+          '--',
+          dir,
+        ]);
         const initialCommits = initialLog.split('\n').filter((c) => c.trim());
         if (initialCommits.length === 0) continue;
 
@@ -577,7 +605,14 @@ async function detectVendoredCodeGrowth(
         const initialFileCount = initialFiles.split('\n').filter((f) => f.trim()).length;
 
         // Get current size
-        const currentFiles = await git.raw(['ls-tree', '-r', '--name-only', 'HEAD', '--', dir]);
+        const currentFiles = await git.raw([
+          'ls-tree',
+          '-r',
+          '--name-only',
+          filesCommit,
+          '--',
+          dir,
+        ]);
         const currentFileCount = currentFiles.split('\n').filter((f) => f.trim()).length;
 
         if (currentFileCount > initialFileCount) {
@@ -874,7 +909,8 @@ async function analyzeDependencyDrift(
 
   try {
     // Find lockfiles
-    const filesRaw = await git.raw(['ls-files']);
+    const filesCommit = await getFilesCommit(git);
+    const filesRaw = await listFiles(git);
     const files = filesRaw.split('\n').filter((f) => f.trim());
 
     for (const file of files) {
@@ -883,7 +919,15 @@ async function analyzeDependencyDrift(
         lockfiles.push(file);
 
         // Check when lockfile was last updated
-        const logRaw = await git.raw(['log', '-1', '--format=%H|%ad', '--date=iso', '--', file]);
+        const logRaw = await git.raw([
+          'log',
+          filesCommit,
+          '-1',
+          '--format=%H|%ad',
+          '--date=iso',
+          '--',
+          file,
+        ]);
 
         if (logRaw.trim()) {
           const [hash, date] = logRaw.trim().split('|');
@@ -905,6 +949,7 @@ async function analyzeDependencyDrift(
             // Analyze dependency changes in commits
             const changesRaw = await git.raw([
               'log',
+              filesCommit,
               ...getDateRangeArgs(),
               '--format=%H|%ad',
               '--date=iso',

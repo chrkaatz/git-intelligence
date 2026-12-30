@@ -305,6 +305,16 @@ Every analytics page has a "Period" filter, for example for the last 6 months or
 - Lines of code, file ages, new and inactive contributors and orphaned files still take older commits into account, as they would be wrong without them.
 - The number of files, branches, dependencies and large files are always the current ones.
 
+### Selecting a Branch
+
+Next to the period, there is a "Branch" filter:
+
+- **All branches** (default): counts the commits of all branches, also of those that were never merged. Files are those that are checked out.
+- **Default branch**: applies to all repositories and projects. It is the default branch of `origin`, or else `main`, `master` or the branch that is checked out.
+- **A single branch**: applies to this repository only. "Analyze All" then leaves out the analyses of the whole project.
+
+With a branch, the files and releases are also those of the branch, whatever is checked out. Only the checks for CI configuration and coverage reports still look at the files on disk, and the lists of branches always show all of them. If a local branch and the one of `origin` differ, the one with the newer commit counts.
+
 ### Combining the Identities of a Contributor
 
 People often commit with several names or email addresses. To count them as one contributor, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to the root of the repository, with the name and address to show first:
@@ -426,7 +436,7 @@ The app has no login and is made to run on your own computer:
 - `GET /social-network-analysis?repoId=<id>` - Social network analysis
 - Cross-repo variants available with `?projectId=<id>` parameter
 
-All analytics endpoints support `?refresh=true` to bypass cache, and `?since=2024-01-01&until=2024-12-31` (one or both, both days included) to only count the commits of a period.
+All analytics endpoints support `?refresh=true` to bypass cache, and `?since=2024-01-01&until=2024-12-31` (one or both, both days included) to only count the commits of a period. `?branch=main` only analyzes this branch, and `?branch=:default` the default branch, which also works for projects. `GET /repositories/:id/branches` lists the branches.
 
 ### Settings (Ollama Integration)
 

@@ -25,6 +25,7 @@ import {
   getCachedAIInsights,
   setCachedAIInsights,
 } from '../db.js';
+import { branch } from '../middleware/branch.js';
 import { dateRange } from '../middleware/dateRange.js';
 import { jobQueue } from '../queue/jobQueue.js';
 import { generateInsights } from '../services/aiAnalysis.js';
@@ -40,7 +41,7 @@ async function resolveRepositoryPath(repoId: string): Promise<string> {
   return repository.path;
 }
 
-router.use(dateRange);
+router.use(dateRange, branch);
 
 // Basic statistics
 router.get('/stats', async (req: Request, res: Response) => {

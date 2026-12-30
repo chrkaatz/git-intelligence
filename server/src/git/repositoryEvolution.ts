@@ -1,3 +1,4 @@
+import { getBranchArgs, getBranchCommit } from './branch.js';
 import { createGit } from './client.js';
 import { analyzeWithEarlierCommits, getDateRangeArgs, startHistoryAtRange } from './dateRange.js';
 import {
@@ -70,7 +71,7 @@ export async function getRepositoryEvolution(
     // Oldest first, as the lines of code add up
     const numstatRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       '--reverse',
       ...getDateRangeArgs(),
       '--numstat',
@@ -79,8 +80,9 @@ export async function getRepositoryEvolution(
     ]);
 
     // Get tags/releases
-    // First get all tags
-    const tagsList = await git.tags();
+    // First get all tags, or those of the selected branch
+    const branchCommit = await getBranchCommit(git);
+    const tagsList = await (branchCommit ? git.tags(['--merged', branchCommit]) : git.tags());
     const tags: ReleaseInfo[] = [];
 
     // Read the commits of all tags in one call. Without tags, git would show HEAD instead.

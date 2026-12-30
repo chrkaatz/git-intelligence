@@ -1,4 +1,5 @@
 import type { SimpleGit } from 'simple-git';
+import { getBranchArgs } from './branch.js';
 import { createGit } from './client.js';
 import { analyzeWithEarlierCommits, getAnalysisDate, getDateRangeArgs } from './dateRange.js';
 import {
@@ -296,7 +297,7 @@ export async function getCodebaseHealth(
     // Get all commits with numstat to track file changes
     const numstatRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%ad',

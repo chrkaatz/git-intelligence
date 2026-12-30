@@ -1,3 +1,4 @@
+import { getBranchArgs } from './branch.js';
 import { createGit } from './client.js';
 import { getDateRangeArgs } from './dateRange.js';
 import {
@@ -69,7 +70,7 @@ export async function getBusFactorAndOwnership(
     // Get all commits with file changes and author info
     const numstatRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aN|%aE|%ad',

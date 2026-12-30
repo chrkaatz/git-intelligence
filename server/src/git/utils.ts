@@ -1,4 +1,5 @@
 import path from 'path';
+import { getBranchArgs } from './branch.js';
 import { createGit, throwIfGitAborted } from './client.js';
 import { getAnalysisDate } from './dateRange.js';
 import type {
@@ -425,8 +426,7 @@ export async function getLatestCommitHash(repoPath: string): Promise<string | nu
       return null;
     }
 
-    // Get the latest commit hash (all branches)
-    const latestCommit = await git.raw(['log', '--all', '-1', '--format=%H']);
+    const latestCommit = await git.raw(['log', ...(await getBranchArgs(git)), '-1', '--format=%H']);
     return latestCommit.trim() || null;
   } catch (error) {
     throwIfGitAborted();

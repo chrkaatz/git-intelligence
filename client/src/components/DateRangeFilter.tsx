@@ -38,7 +38,7 @@ export function DateRangeFilter() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+    <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2 text-sm">
       <label className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
         Period
         <select
@@ -93,7 +93,7 @@ export function DateRangeFilter() {
       )}
       {selection.preset !== 'all' && (
         <span className="text-gray-400 dark:text-gray-500">
-          Counts the commits of this period. Files, branches and dependencies are the current ones.
+          Counts the commits of this period. Files, branches and dependencies are not limited to it.
         </span>
       )}
     </form>

@@ -1,5 +1,6 @@
 import { getDb } from '../db/database.js';
 import { getProject, getRepositories, getRepository } from '../db.js';
+import { DEFAULT_BRANCH, runWithBranch } from '../git/branch.js';
 import { type DateRange, runWithDateRange } from '../git/dateRange.js';
 import {
   getStats,
@@ -61,10 +62,11 @@ const PROJECT_STEPS: Step[] = [
  */
 export async function startAnalyzeAll(
   target: { repoId: string } | { projectId: string },
-  range: DateRange
+  range: DateRange,
+  branch?: string
 ): Promise<string> {
   const id = jobQueue.createJob(JOB_TYPE, target);
-  const job: AnalyzeAllJob = { id, ...target, range, attempts: 0 };
+  const job: AnalyzeAllJob = { id, ...target, range, branch, attempts: 0 };
   const database = await getDb();
   database.update((draft) => {
     // Not in one statement, as lowdb loses changes to the value of ??=
@@ -104,7 +106,10 @@ async function runJob(job: AnalyzeAllJob): Promise<void> {
       const saved = draft.analyzeAllJobs?.[job.id];
       if (saved) saved.attempts++;
     });
-    jobQueue.completeJob(job.id, await runWithDateRange(job.range, () => runSteps(job)));
+    const result = await runWithDateRange(job.range, () =>
+      runWithBranch(job.branch, () => runSteps(job))
+    );
+    jobQueue.completeJob(job.id, result);
   } catch (error: any) {
     jobQueue.failJob(job.id, error.message || 'Analyze all job failed');
   } finally {
@@ -124,6 +129,8 @@ async function runSteps(job: AnalyzeAllJob) {
   }
 
   const repositories = repository ? [repository] : await getRepositories(project.id);
+  // The other repositories don't have a branch of this one
+  const projectSteps = job.branch && job.branch !== DEFAULT_BRANCH ? [] : PROJECT_STEPS;
   const steps = [
     ...repositories.flatMap((repo, index) =>
       REPOSITORY_STEPS.map(([name, fn]) => ({
@@ -134,7 +141,7 @@ async function runSteps(job: AnalyzeAllJob) {
         run: () => fn(repo.path),
       }))
     ),
-    ...PROJECT_STEPS.map(([name, fn]) => ({
+    ...projectSteps.map(([name, fn]) => ({
       name,
       label: `Running ${name}...`,
       run: () => fn(project.id),

@@ -3,6 +3,7 @@ import { getProject, getRepositories, getRepository } from '../../db';
 import { createTestDb } from '../../db/__tests__/helpers';
 import { getDb } from '../../db/database';
 import * as analyses from '../../git';
+import { getBranch } from '../../git/branch';
 import { getDateRange } from '../../git/dateRange';
 import { resumeAnalyzeAllJobs, startAnalyzeAll } from '../analyzeAll';
 import { jobQueue } from '../jobQueue';
@@ -69,6 +70,22 @@ describe('analyzeAll', () => {
     await vi.waitFor(() => expect(jobQueue.getJob('old')?.status).toBe('completed'));
     expect(ranges).toEqual([range, range]);
     expect(savedJobs()).toEqual({});
+  });
+
+  it('should only analyze the repository for one of its branches', async () => {
+    const branches: unknown[] = [];
+    vi.mocked(analyses.getStats).mockImplementation(async () => {
+      branches.push(getBranch());
+      return {} as any;
+    });
+
+    const feature = await startAnalyzeAll({ repoId: 'r1' }, {}, 'feature');
+    const main = await startAnalyzeAll({ repoId: 'r1' }, {}, ':default');
+    await vi.waitFor(() => expect(savedJobs()).toEqual({}));
+
+    expect(branches).toEqual(['feature', ':default']);
+    expect(jobQueue.getJob(feature)).toMatchObject({ result: { totalCount: 8 } });
+    expect(jobQueue.getJob(main)).toMatchObject({ result: { totalCount: 16 } });
   });
 
   it('should give up on a job that stopped the server several times', async () => {

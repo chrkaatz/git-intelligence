@@ -1,3 +1,4 @@
+import { getBranchArgs } from './branch.js';
 import { createGit } from './client.js';
 import { analyzeWithEarlierCommits, getAnalysisDate, getDateRangeArgs } from './dateRange.js';
 import {
@@ -72,7 +73,7 @@ export async function getSocialNetworkAnalysis(
     // Get all commits with file changes and author info
     const numstatRaw = await git.raw([
       'log',
-      '--all',
+      ...(await getBranchArgs(git)),
       ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aN|%aE|%ad',
@@ -515,7 +516,7 @@ export async function getCrossRepoSocialNetworkAnalysis(
     try {
       const numstatRaw = await git.raw([
         'log',
-        '--all',
+        ...(await getBranchArgs(git)),
         ...getDateRangeArgs(),
         '--numstat',
         '--pretty=format:%H|%aN|%aE|%ad',

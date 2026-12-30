@@ -1,4 +1,5 @@
 import type { SimpleGit } from 'simple-git';
+import { getBranchArgs, getFilesCommit, listFiles } from './branch.js';
 import { createGit } from './client.js';
 import {
   analyzeWithEarlierCommits,
@@ -26,7 +27,12 @@ export async function getStats(repoPath: string, useCache: boolean = true): Prom
       throw new Error('Not a git repository');
     }
 
-    const log = await git.log(['--all', ...getDateRangeArgs(), '--stat', '--date=iso']);
+    const log = await git.log([
+      ...(await getBranchArgs(git)),
+      ...getDateRangeArgs(),
+      '--stat',
+      '--date=iso',
+    ]);
     const totalCommits = log.total;
 
     const authors = new Map<string, AuthorStats>();
@@ -82,7 +88,7 @@ export async function getStats(repoPath: string, useCache: boolean = true): Prom
 
     // File extensions (HEAD)
     // This is a rough approximation using ls-files
-    const files = await git.raw(['ls-files']);
+    const files = await listFiles(git);
     const extensions: Record<string, number> = {};
     files.split('\n').forEach((file) => {
       if (!file) return;
@@ -125,7 +131,7 @@ async function getLocHistory(git: SimpleGit, totalCommits: number) {
   // Process commits in reverse chronological order (oldest first) to build cumulative LOC
   const rawLog = await git.raw([
     'log',
-    '--all',
+    ...(await getBranchArgs(git)),
     ...getDateRangeArgs(),
     '--reverse', // Process from oldest to newest for cumulative calculation
     '--pretty=tformat:%ad',
@@ -178,17 +184,18 @@ async function getLocHistory(git: SimpleGit, totalCommits: number) {
   if (latestLoc < 100 && totalCommits > 10 && !getDateRange().until) {
     try {
       // Get actual current LOC by counting lines in tracked files
-      const files = await git.raw(['ls-files']);
+      const files = await listFiles(git);
       const fileList = files.split('\n').filter((f) => f.trim() && !f.includes('=>'));
 
       if (fileList.length > 0) {
         let totalLoc = 0;
+        const filesCommit = await getFilesCommit(git);
         const sampleSize = Math.min(1000, fileList.length);
 
         // Count lines in a sample of files
         for (const file of fileList.slice(0, sampleSize)) {
           try {
-            const content = await git.raw(['show', `HEAD:${file}`]);
+            const content = await git.raw(['show', `${filesCommit}:${file}`]);
             const lineCount = content.split('\n').length;
             totalLoc += lineCount;
           } catch {

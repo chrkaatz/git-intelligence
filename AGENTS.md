@@ -83,6 +83,7 @@ git-intelligence/
 ```
 src/
 ├── api.ts                    # API client with TypeScript interfaces
+├── branch.ts                 # Selected branch (localStorage), added to all analysis requests
 ├── dateRange.ts              # Selected period (localStorage), added to all analysis requests
 ├── main.tsx                  # React entry point with TanStack Router
 ├── index.css                 # Global styles
@@ -161,6 +162,7 @@ src/
 │   ├── types.ts             # TypeScript interfaces for all analytics
 │   ├── uploadedRepository.ts # Removes settings and hooks that run commands from uploads
 │   ├── dateRange.ts         # Date range of the current request, for git logs and cache keys
+│   ├── branch.ts            # Branch of the current request, for git logs, files and cache keys
 │   ├── client.ts            # createGit: use instead of simpleGit, so that timeouts can stop git
 │   ├── stats.ts             # Basic repository statistics
 │   ├── developerAnalytics.ts # Developer analytics (churn, patterns, etc.)
@@ -175,6 +177,7 @@ src/
 │   ├── jobQueue.ts          # Runs up to two jobs at a time
 │   └── analyzeAll.ts        # "Analyze All" jobs, resumed after a restart
 ├── middleware/
+│   ├── branch.ts            # Applies `branch` to the analyses of a request
 │   ├── dateRange.ts         # Applies `since` and `until` to the analyses of a request
 │   ├── localOnly.ts         # Refuses requests from other websites and hosts
 │   └── errorHandler.ts
@@ -282,12 +285,13 @@ src/
    - **Repositories**:
      - `GET /repositories` - List repositories (optional `?projectId=<id>` filter)
      - `GET /repositories/:id` - Get repository by ID
+     - `GET /repositories/:id/branches` - List branches and the default branch
      - `POST /repositories` - Add repository (requires projectId, path, optional name, replace flag)
      - `POST /repositories/:id/fetch` - Fetch latest changes from remote (local repos only)
      - `DELETE /repositories/:id` - Remove repository
    - **Upload**:
      - `POST /upload` - Upload ZIP archive (multipart/form-data, requires projectId)
-   - **Analytics** (all support `?refresh=true` to bypass cache, and `since` / `until` as `YYYY-MM-DD`):
+   - **Analytics** (all support `?refresh=true` to bypass cache, `since` / `until` as `YYYY-MM-DD`, and `branch` as a name or `:default`):
      - `GET /stats?repoId=<id>` - Basic repository statistics
      - `GET /developer-analytics?repoId=<id>` - Developer analytics
      - `GET /cross-repo-developer-analytics?projectId=<id>` - Cross-repo developer analytics
@@ -681,7 +685,7 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
    - `repositoryEvolution.ts` for evolution analysis
    - `busFactor.ts` for bus factor analysis
    - `socialNetwork.ts` for social network analysis
-2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly). Read authors with `%aN` and `%aE`, which apply the `.mailmap`, not with `%an` and `%ae`. Add `...getDateRangeArgs()` from `git/dateRange.ts` to every log that counts commits, and use `analyzeWithEarlierCommits` for results that need the commits from before the range
+2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly). Read authors with `%aN` and `%aE`, which apply the `.mailmap`, not with `%an` and `%ae`. Add `...(await getBranchArgs(git))` from `git/branch.ts` (instead of `--all`) and `...getDateRangeArgs()` from `git/dateRange.ts` to every log that counts commits, read files with `listFiles` and `getFilesCommit` instead of `ls-files` and `HEAD`, and use `analyzeWithEarlierCommits` for results that need the commits from before the range
 3. Use caching utilities from `server/src/db/cache.ts` if appropriate
 4. Return data in format matching TypeScript interfaces from `git/types.ts`
 5. Update frontend types in `api.ts` if structure changes

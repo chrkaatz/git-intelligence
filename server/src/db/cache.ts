@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getDb } from './database.js';
 import { getLatestCommitHash } from '../git/utils.js';
+import { getBranch, getBranchKey } from '../git/branch.js';
 import { getDateRangeKey } from '../git/dateRange.js';
 import type { DatabaseSchema } from './types.js';
 
@@ -11,7 +12,7 @@ const ANALYSIS_MAX_AGE_MS = 30 * DAY_MS;
 const AI_INSIGHTS_MAX_AGE_MS = DAY_MS;
 
 // Every cache is keyed by repository path, except for the AI insights,
-// which are keyed by `${repoPath}:${analysisType}`. Results for a date range have it at the end.
+// which are keyed by `${repoPath}:${analysisType}`. Results for a date range or a branch have it at the end.
 const CACHE_NAMES = [
   'analysisCache',
   'developerAnalyticsCache',
@@ -32,6 +33,7 @@ interface CacheEntry {
   repoPath?: string;
   latestCommitHash?: string;
   hasDateRange?: boolean;
+  branch?: string;
 }
 
 /**
@@ -63,7 +65,7 @@ async function readCache(
   valueField: string,
   maxAgeMs: number
 ): Promise<any | null> {
-  const key = baseKey + getDateRangeKey();
+  const key = baseKey + getDateRangeKey() + getBranchKey();
   const database = await getDb();
   const cached: CacheEntry | undefined = database.data[cacheName]?.[key];
   if (!cached) {
@@ -95,7 +97,7 @@ async function writeCache(
   value: Record<string, unknown>
 ): Promise<void> {
   const rangeKey = getDateRangeKey();
-  const key = baseKey + rangeKey;
+  const key = baseKey + rangeKey + getBranchKey();
   const database = await getDb();
   const latestCommitHash = await getRepositoryVersion(repoPath);
   const entry = {
@@ -104,15 +106,18 @@ async function writeCache(
     repoPath,
     latestCommitHash: latestCommitHash || undefined,
     hasDateRange: rangeKey ? true : undefined,
+    branch: getBranch(),
   };
   database.update((draft) => {
     // Not in one statement, as lowdb loses changes to the value of ??=
     draft[cacheName] ??= {};
     const cache = draft[cacheName] as Record<string, CacheEntry>;
-    // A range like "last 30 days" is another one every day, so the old ones would pile up
+    // A range like "last 30 days" is another one every day, and branches get deleted, so the
+    // old ones would pile up
     for (const [oldKey, old] of Object.entries(cache)) {
       const age = Date.now() - new Date(old.cachedAt).getTime();
-      if (old.hasDateRange && old.repoPath === repoPath && age > DAY_MS) {
+      const maxAge = old.hasDateRange ? DAY_MS : old.branch ? ANALYSIS_MAX_AGE_MS : Infinity;
+      if (old.repoPath === repoPath && age > maxAge) {
         delete cache[oldKey];
       }
     }
@@ -257,7 +262,7 @@ export async function setCachedAIInsights(
 }
 
 export async function clearCachedAIInsights(repoPath: string, analysisType: string): Promise<void> {
-  const key = `${repoPath}:${analysisType}${getDateRangeKey()}`;
+  const key = `${repoPath}:${analysisType}${getDateRangeKey()}${getBranchKey()}`;
   const database = await getDb();
   database.update((draft) => {
     delete draft.aiInsightsCache?.[key];

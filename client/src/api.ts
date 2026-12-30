@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getBranchParams } from './branch';
 import { getDateRangeParams } from './dateRange';
 
 export interface AuthorStats {
@@ -128,10 +129,14 @@ export interface Repository {
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
 const api = axios.create({ baseURL });
 
-// For everything that is analyzed: adds the selected date range
+// For everything that is analyzed: adds the selected date range and branch
 const analysisApi = axios.create({ baseURL });
 analysisApi.interceptors.request.use((config) => {
-  config.params = { ...config.params, ...getDateRangeParams() };
+  config.params = {
+    ...config.params,
+    ...getDateRangeParams(),
+    ...getBranchParams(config.params?.repoId),
+  };
   return config;
 });
 
@@ -245,6 +250,16 @@ export const uploadRepository = async (
       'Content-Type': 'multipart/form-data',
     },
   });
+  return response.data;
+};
+
+export interface BranchList {
+  branches: string[];
+  defaultBranch: string | null;
+}
+
+export const getBranches = async (repoId: string): Promise<BranchList> => {
+  const response = await api.get(`/repositories/${repoId}/branches`);
   return response.data;
 };
 
@@ -1274,7 +1289,9 @@ export interface AnalyzeAllJobStatus {
 }
 
 export const runAllAnalyses = async (repoId: string): Promise<AnalyzeAllJobResponse> => {
-  const response = await analysisApi.post(`/repositories/${repoId}/analyze-all`);
+  const response = await analysisApi.post(`/repositories/${repoId}/analyze-all`, undefined, {
+    params: { repoId },
+  });
   return response.data;
 };
 

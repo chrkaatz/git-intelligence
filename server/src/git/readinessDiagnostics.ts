@@ -1,3 +1,4 @@
+import { getFilesCommit } from './branch.js';
 import { createGit } from './client.js';
 import { getAnalysisDate, getDateRange, getDateRangeArgs } from './dateRange.js';
 import {
@@ -114,8 +115,10 @@ export async function getReadinessDiagnostics(
     ? `${range.since ?? 'start'} to ${range.until ?? 'today'}`
     : '1 year ago';
 
+  const filesCommit = await getFilesCommit(git);
   const churnRaw = await git.raw([
     'log',
+    filesCommit,
     '--no-merges',
     '--format=format:',
     '--name-only',
@@ -124,6 +127,7 @@ export async function getReadinessDiagnostics(
 
   const bugRaw = await git.raw([
     'log',
+    filesCommit,
     '--no-merges',
     ...getDateRangeArgs(),
     '-i',
@@ -136,6 +140,7 @@ export async function getReadinessDiagnostics(
 
   const contributorsAndMonthsRaw = await git.raw([
     'log',
+    filesCommit,
     '--no-merges',
     ...getDateRangeArgs(),
     '--pretty=format:%ad|%aN',
@@ -144,6 +149,7 @@ export async function getReadinessDiagnostics(
 
   const fireRaw = await git.raw([
     'log',
+    filesCommit,
     '--no-merges',
     ...recentArgs,
     '--pretty=format:%H|%ad|%s',

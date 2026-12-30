@@ -9,7 +9,9 @@ import {
 import { createGit } from '../git/client.js';
 import { clearCache } from '../db/cache.js';
 import fs from 'fs';
+import { getBranch, listBranches } from '../git/branch.js';
 import { getDateRange } from '../git/dateRange.js';
+import { branch } from '../middleware/branch.js';
 import { dateRange } from '../middleware/dateRange.js';
 import { startAnalyzeAll } from '../queue/analyzeAll.js';
 
@@ -57,6 +59,19 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
     res.json(repository);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch repository' });
+  }
+});
+
+router.get('/:id/branches', async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const repository = await getRepository(req.params.id);
+    if (!repository) {
+      return res.status(404).json({ error: 'Repository not found' });
+    }
+    res.json(await listBranches(createGit(repository.path)));
+  } catch (error) {
+    console.error('Failed to read the branches:', error);
+    res.status(500).json({ error: 'Failed to read the branches' });
   }
 });
 
@@ -153,7 +168,7 @@ router.post('/:id/fetch', async (req: Request<{ id: string }>, res: Response) =>
     }
 
     // Get current branch
-    const branch = await git.revparse(['--abbrev-ref', 'HEAD']);
+    const currentBranch = await git.revparse(['--abbrev-ref', 'HEAD']);
 
     // Try to pull changes for current branch (only if fetch succeeded)
     let pulled = false;
@@ -193,7 +208,7 @@ router.post('/:id/fetch', async (req: Request<{ id: string }>, res: Response) =>
         fetched,
         pulled,
         hasChanges,
-        branch: branch.trim(),
+        branch: currentBranch.trim(),
         beforeHash: beforeHash.trim(),
         afterHash: afterHash.trim(),
       },
@@ -215,21 +230,26 @@ router.post('/:id/fetch', async (req: Request<{ id: string }>, res: Response) =>
 });
 
 // Run all analyses for a repository
-router.post('/:id/analyze-all', dateRange, async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const repository = await getRepository(req.params.id);
-    if (!repository) {
-      return res.status(404).json({ error: 'Repository not found' });
+router.post(
+  '/:id/analyze-all',
+  dateRange,
+  branch,
+  async (req: Request<{ id: string }>, res: Response) => {
+    try {
+      const repository = await getRepository(req.params.id);
+      if (!repository) {
+        return res.status(404).json({ error: 'Repository not found' });
+      }
+      const jobId = await startAnalyzeAll({ repoId: repository.id }, getDateRange(), getBranch());
+      res.json({ jobId, status: 'pending', repoName: repository.name });
+    } catch (error: any) {
+      console.error('Error starting analyze-all:', error);
+      res.status(500).json({
+        error: 'Failed to start analysis',
+        details: error.message,
+      });
     }
-    const jobId = await startAnalyzeAll({ repoId: repository.id }, getDateRange());
-    res.json({ jobId, status: 'pending', repoName: repository.name });
-  } catch (error: any) {
-    console.error('Error starting analyze-all:', error);
-    res.status(500).json({
-      error: 'Failed to start analysis',
-      details: error.message,
-    });
   }
-});
+);
 
 export default router;

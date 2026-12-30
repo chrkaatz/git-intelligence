@@ -1,3 +1,4 @@
+import { getBranchArgs } from './branch.js';
 import { createGit } from './client.js';
 import {
   type DateRange,
@@ -38,10 +39,10 @@ const COMMIT_PATTERN = /^([a-f0-9]{40})\|(.+)\|(.+)\|(.+)\|([GBUXYREN])\|(.+)$/;
  * Arguments for a log with one line per commit, as in COMMIT_PATTERN, followed by one line per
  * file: added\tdeleted\tfile
  */
-function getNumstatArgs(range?: DateRange): string[] {
+function getNumstatArgs(branchArgs: string[], range?: DateRange): string[] {
   return [
     'log',
-    '--all',
+    ...branchArgs,
     ...getDateRangeArgs(range),
     '--numstat',
     '--pretty=format:%H|%aN|%aE|%ad|%G?|%s',
@@ -115,11 +116,12 @@ export async function getDeveloperAnalytics(
     }
 
     // Get all commits with basic info for total count
-    const log = await git.log(['--all', ...getDateRangeArgs(), '--date=iso']);
+    const branchArgs = await getBranchArgs(git);
+    const log = await git.log([...branchArgs, ...getDateRangeArgs(), '--date=iso']);
     const totalCommits = log.total;
 
     // Get numstat data with commit info including commit message
-    const numstatRaw = await git.raw(getNumstatArgs());
+    const numstatRaw = await git.raw(getNumstatArgs(branchArgs));
 
     // Use email (normalized) as key to deduplicate authors with different names
     const authors = new Map<string, AuthorData>();
@@ -281,7 +283,7 @@ export async function getDeveloperAnalytics(
     // The creation may be from before the date range.
     const { since, until } = getDateRange();
     const fileCreations = findFileCreations(
-      since ? await git.raw(getNumstatArgs({ until })) : numstatRaw
+      since ? await git.raw(getNumstatArgs(branchArgs, { until })) : numstatRaw
     );
     const mainEmails = new Map<string, string>(); // any email of an author -> the main one
     for (const author of mergedAuthors.values()) {

@@ -11,6 +11,7 @@ import * as gitRepositoryEvolution from '../../git/repositoryEvolution';
 import * as gitBusFactor from '../../git/busFactor';
 import * as gitSocialNetwork from '../../git/socialNetwork';
 import * as gitReadinessDiagnostics from '../../git/readinessDiagnostics';
+import { getBranch } from '../../git/branch';
 import { getDateRange } from '../../git/dateRange';
 import { createTestDb } from '../../db/__tests__/helpers';
 import { getDb, resetDb } from '../../db/database';
@@ -208,6 +209,26 @@ describe('Analytics Routes', () => {
       const response = await request(app).get(`/stats?repoId=1&${query}`);
       expect(response.status).toBe(400);
       expect(response.body.error).toMatch(/since|until/);
+    });
+  });
+
+  describe('branch', () => {
+    it('should apply the default branch to the analysis', async () => {
+      const project = await projectsDb.addProject('Test Project');
+      const repo = await repositoriesDb.addRepository(project.id, '/path/to/repo', 'Test Repo');
+      mockGetStats.mockImplementation(async () => ({ branch: getBranch() }) as any);
+      const url = `/stats?repoId=${repo.id}`;
+
+      const response = await request(app).get(`${url}&branch=:default&since=2024-01-01`);
+      expect(response.body).toEqual({ branch: ':default' });
+      expect((await request(app).get(url)).body).toEqual({});
+    });
+
+    it('should refuse unknown branches', async () => {
+      const response = await request(app).get('/stats?repoId=1&branch=feature');
+      expect(response.status).toBe(404);
+      expect(response.body.error).toBe('Branch "feature" not found');
+      expect((await request(app).get('/stats?repoId=1&branch=a&branch=b')).status).toBe(400);
     });
   });
 

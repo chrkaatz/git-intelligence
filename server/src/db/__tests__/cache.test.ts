@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { runWithBranch } from '../../git/branch';
 import { runWithDateRange } from '../../git/dateRange';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
@@ -93,6 +94,19 @@ describe('cache', () => {
       const { analysisCache } = (await getDb()).data;
       expect(Object.keys(analysisCache)).toEqual(['/repo', '/repo|2024-01-02..']);
     });
+  });
+
+  it('should cache the results of each branch on their own', async () => {
+    const range = { since: '2024-01-01' };
+    await setCachedStats('/repo', { commits: 10 });
+    await runWithBranch('main', () => setCachedStats('/repo', { commits: 1 }));
+
+    expect(await getCachedStats('/repo')).toEqual({ commits: 10 });
+    expect(await runWithBranch('main', () => getCachedStats('/repo'))).toEqual({ commits: 1 });
+    expect(await runWithBranch('other', () => getCachedStats('/repo'))).toBeNull();
+    expect(
+      await runWithBranch('main', () => runWithDateRange(range, () => getCachedStats('/repo')))
+    ).toBeNull();
   });
 
   describe('.mailmap', () => {
