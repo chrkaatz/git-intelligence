@@ -455,7 +455,7 @@ Deep dive into contributor behavior:
 - Code contribution metrics (additions, deletions, net change)
 - Activity patterns (when contributors are most active)
 - Code quality indicators (signed commits, fix/revert ratios)
-- Churn analysis
+- Churn: lines changed in a file within 30 days after someone else created it
 - Longitudinal patterns showing how contributors evolve over time
 
 ### Codebase Health

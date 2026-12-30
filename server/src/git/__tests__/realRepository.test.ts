@@ -99,6 +99,42 @@ describe('analysis of a real repository', () => {
     expect(changeBursts.map((burst) => burst.linesAdded)).toEqual([190]);
   });
 
+  describe('churn', () => {
+    const commitAs = (name: string, email: string, lines: number, date: string) => {
+      fs.writeFileSync(path.join(repo, 'file.txt'), 'line\n'.repeat(lines));
+      git(['add', '.']);
+      git(['commit', '-q', '-m', 'change', `--author=${name} <${email}>`], date);
+    };
+    const getChurn = async () => {
+      const { authors } = await getDeveloperAnalytics(repo, false);
+      return Object.fromEntries(authors.map((a) => [a.name, [a.churn, a.churnRatio]]));
+    };
+
+    it("should count changes to another author's new file, but not to an older one", async () => {
+      commitAs('Ada', 'ada@example.com', 10, '2024-01-01T12:00:00Z');
+      commitAs('Ada', 'ada@example.com', 15, '2024-01-05T12:00:00Z');
+      commitAs('Bob', 'bob@example.com', 35, '2024-01-20T12:00:00Z');
+      commitAs('Bob', 'bob@example.com', 95, '2024-03-01T12:00:00Z');
+
+      expect(await getChurn()).toEqual({ Ada: [0, '0.0'], Bob: [20, '25.0'] });
+    });
+
+    it('should know the creator of a file from before the date range', async () => {
+      commitAs('Ada', 'ada@example.com', 10, '2024-01-20T12:00:00Z');
+      commitAs('Bob', 'bob@example.com', 15, '2024-02-05T12:00:00Z');
+      commitAs('Cy', 'cy@example.com', 18, '2024-02-10T12:00:00Z');
+
+      const churn = await runWithDateRange({ since: '2024-02-01' }, getChurn);
+      expect(churn).toEqual({ Bob: [5, '100.0'], Cy: [3, '100.0'] });
+    });
+
+    it('should treat merged addresses as one author', async () => {
+      commitAs('Ada Lovelace', 'ada@example.com', 10, '2024-01-01T12:00:00Z');
+      commitAs('Ada Lovelace', 'ada@example.org', 20, '2024-01-02T12:00:00Z');
+      expect(await getChurn()).toEqual({ 'Ada Lovelace': [0, '0.0'] });
+    });
+  });
+
   describe('in a date range', () => {
     const may = { since: '2024-05-01', until: '2024-05-31' };
     const commitAs = (name: string, lines: number, date: string, file = 'file.txt') => {

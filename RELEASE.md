@@ -23,6 +23,7 @@
 ### 🐛 Fixes
 
 - The growth curve of repository evolution was the wrong way round, so that a growing repository seemed to shrink. Its results are recalculated once after the update (schema version 8).
+- Churn in the contributions overview is now counted for those who change someone else's file within 30 days after it was created. Before, it was often counted for the creator. Its results are recalculated once after the update (schema version 9).
 - The very first AI insight was not cached.
 - Leaving the technical debt page during an analysis no longer leaves its notification behind.
 - Uploads larger than 1 MB no longer fail in Docker (the Nginx limit now matches the server's 100 MB limit).
@@ -30,7 +31,7 @@
 - Files without an extension are now counted as `no-extension` instead of by their path.
 - Activity by hour, weekday, month and year now uses the author's local time instead of the server's timezone.
 - "Analyze All" steps that time out now stop their git processes.
-- Cached statistics and developer analytics are recalculated once after the update (schema version 7).
+- Cached statistics are recalculated once after the update (schema version 7).
 - Fetching a repository whose remote is unreachable no longer fails the request. The local data stays in use, and the error is shown.
 - The first load of the projects is retried while the server starts, and the sidebar shows an error with a retry button if it still fails.
 - Technical debt no longer calls a fixed `localhost:3001`, so it also works with another API URL.

@@ -1,5 +1,10 @@
 import { createGit } from './client.js';
-import { analyzeWithEarlierCommits, getDateRange, getDateRangeArgs } from './dateRange.js';
+import {
+  type DateRange,
+  analyzeWithEarlierCommits,
+  getDateRange,
+  getDateRangeArgs,
+} from './dateRange.js';
 import {
   getRepositories,
   getCachedDeveloperAnalytics,
@@ -23,6 +28,45 @@ import {
   calculateLongitudinalPatterns,
 } from './utils.js';
 import { generateInsights } from '../services/aiAnalysis.js';
+
+const CHURN_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+// hash|name|email|date|gpg status|message
+const COMMIT_PATTERN = /^([a-f0-9]{40})\|(.+)\|(.+)\|(.+)\|([GBUXYREN])\|(.+)$/;
+
+/**
+ * Arguments for a log with one line per commit, as in COMMIT_PATTERN, followed by one line per
+ * file: added\tdeleted\tfile
+ */
+function getNumstatArgs(range?: DateRange): string[] {
+  return [
+    'log',
+    '--all',
+    ...getDateRangeArgs(range),
+    '--numstat',
+    '--pretty=format:%H|%aN|%aE|%ad|%G?|%s',
+    '--date=iso',
+  ];
+}
+
+/**
+ * Who first committed each file, and when
+ */
+function findFileCreations(numstatRaw: string) {
+  const creations = new Map<string, { authorEmail: string; date: Date }>();
+  let commit: { authorEmail: string; date: Date } | null = null;
+  for (const line of numstatRaw.split('\n')) {
+    const match = line.trim().match(COMMIT_PATTERN);
+    if (match) {
+      commit = { authorEmail: normalizeEmail(match[3]), date: new Date(match[4]) };
+      continue;
+    }
+    const filePath = line.trim().split('\t')[2];
+    // The log starts with the newest commit, so the oldest one of each file remains
+    if (commit && filePath) creations.set(filePath, commit);
+  }
+  return creations;
+}
 
 export async function getDeveloperAnalytics(
   repoPath: string,
@@ -75,25 +119,12 @@ export async function getDeveloperAnalytics(
     const totalCommits = log.total;
 
     // Get numstat data with commit info including commit message
-    // Format: commit_hash|author_name|author_email|date|gpg_status|message
-    // Followed by numstat lines: added\tdeleted\tfile
-    const numstatRaw = await git.raw([
-      'log',
-      '--all',
-      ...getDateRangeArgs(),
-      '--numstat',
-      '--pretty=format:%H|%aN|%aE|%ad|%G?|%s',
-      '--date=iso',
-    ]);
+    const numstatRaw = await git.raw(getNumstatArgs());
 
     // Use email (normalized) as key to deduplicate authors with different names
     const authors = new Map<string, AuthorData>();
 
-    // Track file first commits and churn
-    // Map: file path -> { firstCommitDate: Date, firstAuthorEmail: string }
-    const fileFirstCommits = new Map<string, { firstCommitDate: Date; firstAuthorEmail: string }>();
-    // Map: author email -> { churnLines: number, totalLines: number }
-    const authorChurn = new Map<string, { churnLines: number; totalLines: number }>();
+    const fileChanges: { authorEmail: string; date: Date; filePath: string; lines: number }[] = [];
 
     // Track all commits for longitudinal analysis
     const allCommits: Array<{ authorName: string; authorEmail: string; date: Date }> = [];
@@ -113,7 +144,7 @@ export async function getDeveloperAnalytics(
 
       // Check if this is a commit header line (hash|name|email|date|gpg|message)
       // The format should be: 40-char hash, then |, then fields
-      const commitMatch = line.match(/^([a-f0-9]{40})\|(.+)\|(.+)\|(.+)\|([GBUXYREN])\|(.+)$/);
+      const commitMatch = line.match(COMMIT_PATTERN);
       if (commitMatch) {
         const [, , authorName, authorEmail, dateStr, gpgStatus, commitMessage] = commitMatch;
         let date: Date;
@@ -230,43 +261,13 @@ export async function getDeveloperAnalytics(
               author.linesRemoved += deleted;
             }
 
-            // Track file first commits and churn
             if (filePath && totalChanged > 0) {
-              const fileFirstCommit = fileFirstCommits.get(filePath);
-
-              // Initialize churn tracking for this author
-              if (!authorChurn.has(normalizedEmail)) {
-                authorChurn.set(normalizedEmail, { churnLines: 0, totalLines: 0 });
-              }
-              const churnData = authorChurn.get(normalizedEmail)!;
-
-              if (!fileFirstCommit) {
-                // First time this file is seen - record it and count lines for creator
-                fileFirstCommits.set(filePath, {
-                  firstCommitDate: currentCommit.date,
-                  firstAuthorEmail: normalizedEmail,
-                });
-                // Count as total lines for the creator (not churn)
-                churnData.totalLines += totalChanged;
-              } else {
-                // File already exists - check for churn
-                // Churn: lines modified within 30 days of first commit by a different author
-                const daysSinceFirstCommit =
-                  (currentCommit.date.getTime() - fileFirstCommit.firstCommitDate.getTime()) /
-                  (1000 * 60 * 60 * 24);
-                const CHURN_WINDOW_DAYS = 30;
-
-                // Always count as total lines
-                churnData.totalLines += totalChanged;
-
-                if (
-                  daysSinceFirstCommit <= CHURN_WINDOW_DAYS &&
-                  fileFirstCommit.firstAuthorEmail !== normalizedEmail
-                ) {
-                  // This is churn - another author modifying the file shortly after it was created
-                  churnData.churnLines += totalChanged;
-                }
-              }
+              fileChanges.push({
+                authorEmail: normalizedEmail,
+                date: currentCommit.date,
+                filePath,
+                lines: totalChanged,
+              });
             }
           }
         }
@@ -276,15 +277,36 @@ export async function getDeveloperAnalytics(
     // Merge authors by email and name similarity
     const mergedAuthors = mergeAuthorsBySimilarity(authors);
 
+    // Churn: lines that someone changes in a file within 30 days after another author created it.
+    // The creation may be from before the date range.
+    const { since, until } = getDateRange();
+    const fileCreations = findFileCreations(
+      since ? await git.raw(getNumstatArgs({ until })) : numstatRaw
+    );
+    const mainEmails = new Map<string, string>(); // any email of an author -> the main one
+    for (const author of mergedAuthors.values()) {
+      for (const email of author.emails) {
+        mainEmails.set(normalizeEmail(email), normalizeEmail(author.email));
+      }
+    }
+    const churnByAuthor = new Map<string, number>();
+    for (const { authorEmail, date, filePath, lines } of fileChanges) {
+      const creation = fileCreations.get(filePath);
+      const editor = mainEmails.get(authorEmail);
+      if (!creation || !editor) continue;
+      const creator = mainEmails.get(creation.authorEmail) ?? creation.authorEmail;
+      const age = date.getTime() - creation.date.getTime();
+      if (creator !== editor && age <= CHURN_WINDOW_MS) {
+        churnByAuthor.set(editor, (churnByAuthor.get(editor) ?? 0) + lines);
+      }
+    }
+
     // Convert to array and format
     const authorList: DeveloperAuthorStats[] = Array.from(mergedAuthors.values())
       .map((a) => {
-        const normalizedEmail = normalizeEmail(a.email);
-        const churnData = authorChurn.get(normalizedEmail) || { churnLines: 0, totalLines: 0 };
-        const churnRatio =
-          churnData.totalLines > 0
-            ? ((churnData.churnLines / churnData.totalLines) * 100).toFixed(1)
-            : '0.0';
+        const churn = churnByAuthor.get(normalizeEmail(a.email)) ?? 0;
+        const changedLines = a.linesAdded + a.linesRemoved;
+        const churnRatio = changedLines > 0 ? ((churn / changedLines) * 100).toFixed(1) : '0.0';
 
         return {
           name: a.name,
@@ -305,7 +327,7 @@ export async function getDeveloperAnalytics(
           revertCommits: a.revertCommits,
           revertCommitRatio:
             a.commits > 0 ? ((a.revertCommits / a.commits) * 100).toFixed(1) : '0.0',
-          churn: churnData.churnLines,
+          churn,
           churnRatio,
         };
       })

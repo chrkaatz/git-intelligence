@@ -36,7 +36,7 @@ export const defaultData: DatabaseSchema = {
   socialNetworkAnalysisCache: {},
   readinessDiagnosticsCache: {},
   ollamaSettings: defaultOllamaSettings,
-  schemaVersion: 8, // Current schema version
+  schemaVersion: 9, // Current schema version
 };
 
 let db: Database | null = null;
@@ -91,6 +91,7 @@ function migrate(data: DatabaseSchema): void {
     [6, migrateToSchemaV6],
     [7, migrateToSchemaV7],
     [8, migrateToSchemaV8],
+    [9, migrateToSchemaV9],
   ];
   for (const [version, migrateToVersion] of migrations) {
     if (!data.schemaVersion || data.schemaVersion < version) {
@@ -172,8 +173,18 @@ export function migrateToSchemaV7(data: DatabaseSchema): void {
 // covered the last 12 months
 export function migrateToSchemaV8(data: DatabaseSchema): void {
   data.repositoryEvolutionCache = {};
+  dropAIInsights(data, 'repository-evolution');
+}
+
+// Drop developer analytics: the churn was counted for the wrong authors
+export function migrateToSchemaV9(data: DatabaseSchema): void {
+  data.developerAnalyticsCache = {};
+  dropAIInsights(data, 'developer-analytics');
+}
+
+function dropAIInsights(data: DatabaseSchema, analysisType: string): void {
   for (const [key, entry] of Object.entries(data.aiInsightsCache ?? {})) {
-    if (entry.analysisType === 'repository-evolution') {
+    if (entry.analysisType === analysisType) {
       delete data.aiInsightsCache?.[key];
     }
   }

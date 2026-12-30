@@ -205,7 +205,7 @@ src/
 ### Data Storage
 
 - **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. In it, don't write to the value of `??=` directly (`(draft.x ??= {}).y = 1`), as lowdb loses that. Return copies of the data, not the data itself
-  - **Schema Version**: Currently v8 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
+  - **Schema Version**: Currently v9 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
   - **Structure**:
     - `projects`: Array of project objects (id, name, description, timestamps)
     - `repositories`: Array of repository objects (id, projectId, path, name, timestamps)
