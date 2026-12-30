@@ -28,8 +28,16 @@
 - The first load of the projects is retried while the server starts, and the sidebar shows an error with a retry button if it still fails.
 - Technical debt no longer calls a fixed `localhost:3001`, so it also works with another API URL.
 
+### 🔒 Security
+
+- The server is only reachable from your own computer now, and refuses requests from other websites. Before, any website you visited could use the API. Set `BIND_ADDRESS` and `ALLOWED_HOSTS` to open the app to your network.
+- Settings and hooks that can run commands are removed from uploaded repositories, including the ones that are already uploaded. Before, fetching a manipulated repository could run commands on your computer.
+- Archives without a `.git` folder are refused again. Before, they could be added with the data of a repository in a parent folder.
+
 ### 🔧 Maintenance
 
+- Pages are loaded on demand, which makes the first load smaller.
+- Removed unused code and packages, and a `projects.json` with paths of one computer.
 - Updated the dependencies, including major versions of simple-git, adm-zip, uuid and Vitest.
 - Replaced ESLint and Prettier with Biome, configured in one root `biome.jsonc`.
 - Updated to TypeScript 7. The server dev script now uses tsx instead of nodemon with ts-node.

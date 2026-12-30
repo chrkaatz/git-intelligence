@@ -26,6 +26,8 @@ ENV NODE_ENV=production
 ENV DB_FILE_PATH=/data/db.jsonl
 ENV UPLOAD_DIR=/data/uploads
 
+# Docker decides who can reach the container
+ENV BIND_ADDRESS=0.0.0.0
 ENV PORT=3000
 EXPOSE 3000
 

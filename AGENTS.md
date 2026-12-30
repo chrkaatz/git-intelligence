@@ -43,34 +43,32 @@ git-intelligence/
 
 #### Frontend (`client/`)
 
-- **Framework**: React 19.2.0 with TypeScript
-- **Build Tool**: Vite 7.2.4
-- **Styling**: Tailwind CSS 4.1.17 (via `@tailwindcss/vite` plugin)
-- **Charts**: Recharts 3.5.0
-- **Icons**: Lucide React 0.554.0
-- **HTTP Client**: Axios 1.13.2
+- **Framework**: React 19 with TypeScript
+- **Build Tool**: Vite 8
+- **Styling**: Tailwind CSS 4 (via `@tailwindcss/vite` plugin)
+- **Charts**: Recharts 3
+- **Icons**: Lucide React 1
+- **HTTP Client**: Axios 1
 - **UI Components**:
-  - @headlessui/react 2.2.9
-  - @heroicons/react 2.2.0
-- **Routing**: @tanstack/react-router 1.139.3 (actively used with file-based routing)
+  - @headlessui/react 2
+  - @heroicons/react 2
+- **Routing**: @tanstack/react-router 1 (actively used with file-based routing)
 - **State Management**:
   - React Context API (`AppContext`, `NotificationContext`)
   - React hooks (useState, useEffect) for local component state
-- **Tables**: @tanstack/react-table 8.21.3
 - **Utilities**:
-  - clsx 2.1.1 (conditional class names)
-  - tailwind-merge 3.4.0 (Tailwind class merging)
+  - clsx 2 (conditional class names)
 - **Dark Mode**: System preference-based (via Tailwind's `darkMode: 'media'`)
 
 #### Backend (`server/`)
 
 - **Runtime**: Node.js (v22+)
-- **Framework**: Express 5.1.0
+- **Framework**: Express 5
 - **Language**: TypeScript 7
 - **Git Operations**: simple-git 4
-- **File Upload**: multer 2.0.2
+- **File Upload**: multer 2
 - **ZIP Handling**: adm-zip 0.7
-- **CORS**: cors 2.8.5
+- **CORS**: cors 2
 - **Persistence**: LowDB 8 (JSONL file, one line per change, with schema versioning)
 - **Database File**: `server/db.jsonl` (an older `db.json` or `projects.json` is copied into it on the first start)
 - **Dev Server**: tsx (watch mode)
@@ -99,17 +97,17 @@ src/
 │   ├── index.tsx             # Home/landing page
 │   ├── projects.tsx          # Projects management view
 │   ├── dashboard.tsx         # Dashboard route (no repo selected)
-│   ├── dashboard.$repoPath.tsx # Dashboard for specific repository
+│   ├── dashboard.$repoId.tsx # Dashboard for specific repository
 │   ├── developer-analytics.tsx # Developer analytics route
-│   ├── developer-analytics.$repoPath.tsx # Repo-specific developer analytics
+│   ├── developer-analytics.$repoId.tsx # Repo-specific developer analytics
 │   ├── codebase-health.tsx   # Codebase health route
-│   ├── codebase-health.$repoPath.tsx # Repo-specific codebase health
+│   ├── codebase-health.$repoId.tsx # Repo-specific codebase health
 │   ├── repository-evolution.tsx # Repository evolution route
-│   ├── repository-evolution.$repoPath.tsx # Repo-specific evolution
+│   ├── repository-evolution.$repoId.tsx # Repo-specific evolution
 │   ├── bus-factor-and-ownership.tsx # Bus factor route
-│   ├── bus-factor-and-ownership.$repoPath.tsx # Repo-specific bus factor
+│   ├── bus-factor-and-ownership.$repoId.tsx # Repo-specific bus factor
 │   ├── social-network-analysis.tsx # Social network analysis route
-│   ├── social-network-analysis.$repoPath.tsx # Repo-specific SNA
+│   ├── social-network-analysis.$repoId.tsx # Repo-specific SNA
 │   ├── cross-repo-analytics.$projectId.tsx # Cross-repo developer analytics
 │   ├── cross-repo-codebase-health.$projectId.tsx # Cross-repo health
 │   ├── cross-repo-repository-evolution.$projectId.tsx # Cross-repo evolution
@@ -160,6 +158,7 @@ src/
 ├── git/                      # Git analysis modules
 │   ├── index.ts             # Re-exports all git analysis functions
 │   ├── types.ts             # TypeScript interfaces for all analytics
+│   ├── uploadedRepository.ts # Removes settings and hooks that run commands from uploads
 │   ├── client.ts            # createGit: use instead of simpleGit, so that timeouts can stop git
 │   ├── stats.ts             # Basic repository statistics
 │   ├── developerAnalytics.ts # Developer analytics (churn, patterns, etc.)
@@ -170,6 +169,9 @@ src/
 ├── services/                 # External service integrations
 │   ├── ollama.ts            # Ollama API client (connection, completion, analysis)
 │   └── aiAnalysis.ts        # AI-powered analysis generation
+├── middleware/
+│   ├── localOnly.ts         # Refuses requests from other websites and hosts
+│   └── errorHandler.ts
 ├── routes/                   # API route handlers
 │   ├── settings.ts          # Settings management (Ollama configuration)
 │   ├── socialNetwork.ts     # Social network analysis
@@ -279,16 +281,16 @@ src/
    - **Upload**:
      - `POST /upload` - Upload ZIP archive (multipart/form-data, requires projectId)
    - **Analytics** (all support `?refresh=true` to bypass cache):
-     - `GET /stats?path=<repo-path>` - Basic repository statistics
-     - `GET /developer-analytics?path=<repo-path>` - Developer analytics
+     - `GET /stats?repoId=<id>` - Basic repository statistics
+     - `GET /developer-analytics?repoId=<id>` - Developer analytics
      - `GET /cross-repo-developer-analytics?projectId=<id>` - Cross-repo developer analytics
-     - `GET /codebase-health?path=<repo-path>` - Codebase health metrics
+     - `GET /codebase-health?repoId=<id>` - Codebase health metrics
      - `GET /cross-repo-codebase-health?projectId=<id>` - Cross-repo codebase health
-     - `GET /repository-evolution?path=<repo-path>` - Repository evolution
+     - `GET /repository-evolution?repoId=<id>` - Repository evolution
      - `GET /cross-repo-repository-evolution?projectId=<id>` - Cross-repo evolution
-     - `GET /bus-factor-and-ownership?path=<repo-path>` - Bus factor analysis
+     - `GET /bus-factor-and-ownership?repoId=<id>` - Bus factor analysis
      - `GET /cross-repo-bus-factor-and-ownership?projectId=<id>` - Cross-repo bus factor
-     - `GET /social-network-analysis?path=<repo-path>` - Social network analysis
+     - `GET /social-network-analysis?repoId=<id>` - Social network analysis
      - `GET /cross-repo-social-network-analysis?projectId=<id>` - Cross-repo SNA
    - **Jobs**:
      - `POST /repositories/:id/analyze-all` - Start full analysis for a repository
@@ -359,7 +361,8 @@ src/
 
 1. **TanStack Router File-Based Routing**
    - Routes defined as files in `client/src/routes/`
-   - Route parameters use `$` prefix (e.g., `$repoPath`, `$projectId`)
+   - Route parameters use `$` prefix (e.g., `$repoId`, `$projectId`)
+   - Each page is loaded on demand (`autoCodeSplitting` in `vite.config.ts`), so route files must only export `Route`
    - Root route (`__root.tsx`) provides layout and context providers
    - Route tree auto-generated in `routeTree.gen.ts` (do not edit manually)
    - Navigation via `Link` component or `useNavigate()` hook
@@ -367,11 +370,11 @@ src/
 2. **Route Structure**
    - **Index routes**: `/` (home/landing)
    - **Projects**: `/projects` (project management)
-   - **Repository routes**: Use `$repoPath` parameter (URL-encoded repository path)
+   - **Repository routes**: Use `$repoId` parameter (UUID)
    - **Project routes**: Use `$projectId` parameter (UUID)
    - **Route examples**:
-     - `/dashboard/$repoPath` - Dashboard for specific repository
-     - `/developer-analytics/$repoPath` - Developer analytics for repository
+     - `/dashboard/$repoId` - Dashboard for specific repository
+     - `/developer-analytics/$repoId` - Developer analytics for repository
      - `/cross-repo-analytics/$projectId` - Cross-repo analytics for project
 
 3. **Route Components**
@@ -434,10 +437,10 @@ The application provides comprehensive Git repository analytics:
 
 ### Statistics Retrieval Flow
 
-1. User navigates to route (e.g., `/dashboard/$repoPath` or `/developer-analytics/$repoPath`)
-2. Route component extracts `repoPath` from route parameters
-3. Component calls API function (e.g., `getStats(repoPath)`) from `api.ts`
-4. Axios GET request to endpoint (e.g., `/stats?path=<path>&refresh=false`)
+1. User navigates to route (e.g., `/dashboard/$repoId` or `/developer-analytics/$repoId`)
+2. Route component extracts `repoId` from route parameters
+3. Component calls API function (e.g., `getStats(repoId)`) from `api.ts`
+4. Axios GET request to endpoint (e.g., `/stats?repoId=<id>&refresh=false`)
 5. Backend analysis function:
    - Checks cache first (unless `refresh=true`)
    - If cached and valid, returns cached result
@@ -612,6 +615,11 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
 - Optional server storage paths:
   - `DB_FILE_PATH` for LowDB file location (a `.json` path is read as `.jsonl`)
   - `UPLOAD_DIR` for upload/extraction directory location
+
+### Security
+
+- There is no login. The server binds to `BIND_ADDRESS` (default `127.0.0.1`), and `localOnly` refuses requests whose host or origin is not local or in `ALLOWED_HOSTS`
+- Uploaded repositories are not trusted: call `secureUploadedRepository` before any git command in a newly extracted one. Only the settings in its list are kept
 
 ### Dark Mode
 

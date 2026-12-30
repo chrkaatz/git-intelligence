@@ -7,12 +7,16 @@ import analyticsRouter from './routes/analytics.js';
 import cacheRouter from './routes/cache.js';
 import settingsRouter from './routes/settings.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { localOnly } from './middleware/localOnly.js';
+import { secureExistingUploads } from './git/uploadedRepository.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
+const bindAddress = process.env.BIND_ADDRESS || '127.0.0.1';
 
 // Middleware
-app.use(cors());
+app.use(localOnly);
+app.use(cors()); // localOnly already refused the origins that are not allowed
 app.use(express.json());
 
 // Routes
@@ -37,6 +41,8 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 
-app.listen(port, () => {
+secureExistingUploads();
+
+app.listen(port, bindAddress, () => {
   console.log(`Server running at http://localhost:${port}`);
 });

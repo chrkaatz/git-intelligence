@@ -116,7 +116,6 @@ git-intelligence/
 - **Charts**: Recharts
 - **State Management**: React Context API
 - **UI Components**: Headless UI, Heroicons, Lucide React
-- **Tables**: TanStack React Table
 
 #### Backend (`server/`)
 
@@ -362,6 +361,16 @@ Running via Docker Compose instead? See [Overriding the Ports](#overriding-the-p
 - Frontend API base URL: `VITE_API_BASE_URL` (default: `http://localhost:3001`)
 - Server DB path: `DB_FILE_PATH` (default: `<server cwd>/db.jsonl`)
 - Server upload directory: `UPLOAD_DIR` (default: `<server cwd>/uploads/`)
+- Address the server is bound to: `BIND_ADDRESS` (default: `127.0.0.1`)
+- Other names under which the app is opened: `ALLOWED_HOSTS` (default: none)
+
+### Security
+
+The app has no login and is made to run on your own computer:
+
+- The ports are only open to your computer, and the server refuses requests from other websites.
+- To open it to a network that you trust, set `BIND_ADDRESS=0.0.0.0` and `ALLOWED_HOSTS` to the names or addresses you use, for example `ALLOWED_HOSTS=nas.local,192.168.1.5`. With Docker Compose, set both in `.env`.
+- Git settings and hooks that can run commands are removed from uploaded repositories. Repositories that are added by path stay as they are, so only add ones you trust.
 
 ### Database
 
@@ -390,12 +399,12 @@ Running via Docker Compose instead? See [Overriding the Ports](#overriding-the-p
 
 ### Analytics
 
-- `GET /stats?path=<repo-path>` - Basic statistics
-- `GET /developer-analytics?path=<repo-path>` - Developer analytics
-- `GET /codebase-health?path=<repo-path>` - Codebase health
-- `GET /repository-evolution?path=<repo-path>` - Repository evolution
-- `GET /bus-factor-and-ownership?path=<repo-path>` - Bus factor analysis
-- `GET /social-network-analysis?path=<repo-path>` - Social network analysis
+- `GET /stats?repoId=<id>` - Basic statistics
+- `GET /developer-analytics?repoId=<id>` - Developer analytics
+- `GET /codebase-health?repoId=<id>` - Codebase health
+- `GET /repository-evolution?repoId=<id>` - Repository evolution
+- `GET /bus-factor-and-ownership?repoId=<id>` - Bus factor analysis
+- `GET /social-network-analysis?repoId=<id>` - Social network analysis
 - Cross-repo variants available with `?projectId=<id>` parameter
 
 All analytics endpoints support `?refresh=true` to bypass cache.

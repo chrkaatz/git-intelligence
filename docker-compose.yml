@@ -9,10 +9,11 @@ services:
       PORT: 3000
       DB_FILE_PATH: /data/db.jsonl
       UPLOAD_DIR: /data/uploads
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
     volumes:
       - server-data:/data
     ports:
-      - '${SERVER_PORT:-3001}:3000'
+      - '${BIND_ADDRESS:-127.0.0.1}:${SERVER_PORT:-3001}:3000'
 
   client:
     build:
@@ -24,7 +25,7 @@ services:
     depends_on:
       - server
     ports:
-      - '${CLIENT_PORT:-5173}:80'
+      - '${BIND_ADDRESS:-127.0.0.1}:${CLIENT_PORT:-5173}:80'
 
 volumes:
   server-data:

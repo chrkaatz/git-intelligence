@@ -6,7 +6,10 @@ on:
   pull_request:
     branches: [main]
 
-permissions: write-all
+permissions:
+  contents: read
+  pull-requests: write # to comment the test coverage
+
 jobs:
   ci:
     runs-on: ubuntu-latest

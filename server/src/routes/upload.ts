@@ -2,7 +2,9 @@ import { Router, Request, Response } from 'express';
 import AdmZip from 'adm-zip';
 import path from 'path';
 import fs from 'fs';
+import { CheckRepoActions } from 'simple-git';
 import { createGit } from '../git/client.js';
+import { findUploadedRepository, secureUploadedRepository } from '../git/uploadedRepository.js';
 import { upload } from '../config/multer.js';
 import { EXTRACTED_SUFFIX } from '../config/uploads.js';
 import { addRepository } from '../db.js';
@@ -47,24 +49,14 @@ router.post('/', upload.single('file'), async (req: Request, res: Response) => {
     // Clean up zip file
     fs.unlinkSync(req.file.path);
 
-    // Find the actual git repo root (in case it's nested)
-    let repoPath = extractPath;
-    const items = fs.readdirSync(extractPath).filter((item) => item !== '__MACOSX');
-
-    // If there's only one directory and it's not .git, assume it's a wrapper folder
-    if (
-      items.length === 1 &&
-      fs.statSync(path.join(extractPath, items[0])).isDirectory() &&
-      items[0] !== '.git'
-    ) {
-      repoPath = path.join(extractPath, items[0]);
+    // Validate that this is actually a git repository. It has to be the root of one, as git
+    // would otherwise use a repository in a parent folder.
+    const repoPath = findUploadedRepository(extractPath);
+    if (repoPath) {
+      secureUploadedRepository(repoPath);
     }
 
-    // Validate that this is actually a git repository
-    const git = createGit(repoPath);
-    const isRepo = await git.checkIsRepo();
-
-    if (!isRepo) {
+    if (!repoPath || !(await createGit(repoPath).checkIsRepo(CheckRepoActions.IS_REPO_ROOT))) {
       // Clean up extracted files
       if (extractPath && fs.existsSync(extractPath)) {
         fs.rmSync(extractPath, { recursive: true, force: true });
