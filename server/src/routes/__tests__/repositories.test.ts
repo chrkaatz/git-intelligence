@@ -7,7 +7,7 @@ import * as projectsDb from '../../db/projects';
 import { createTestDb } from '../../db/__tests__/helpers';
 import { getDb, resetDb } from '../../db/database';
 import fs from 'fs';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 
 // Mock the database module
 vi.mock('../../db/database', async () => {
@@ -28,7 +28,7 @@ vi.mock('fs', () => ({
 
 // Mock simple-git
 vi.mock('simple-git', () => ({
-  default: vi.fn(),
+  simpleGit: vi.fn(),
 }));
 
 // Mock cache module

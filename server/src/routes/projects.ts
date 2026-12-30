@@ -8,31 +8,10 @@ import {
   reorderProjects,
 } from '../db.js';
 import { classifyAnalysisStepError } from './analysisErrors.js';
+import { runWithTimeout } from './runWithTimeout.js';
 
 const router = Router();
 const ANALYZE_STEP_TIMEOUT_MS = 180000; // 3 minutes per step
-
-const runWithTimeout = async <T>(
-  fn: () => Promise<T>,
-  timeoutMs: number,
-  stepName: string
-): Promise<T> => {
-  let timeoutId: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      fn(),
-      new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          reject(new Error(`${stepName} timed out after ${Math.round(timeoutMs / 1000)}s`));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-  }
-};
 
 type AnalysisStepWithArgs<TArgs extends unknown[]> = {
   name: string;

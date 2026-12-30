@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getStats } from '../stats';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { getCachedStats, setCachedStats } from '../../db';
 
 // Mock dependencies

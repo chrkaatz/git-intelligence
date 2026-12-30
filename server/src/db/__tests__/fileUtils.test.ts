@@ -1,15 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as path from 'path';
 
 // Mock fs module
-vi.mock('fs', () => ({
-  default: {
-    existsSync: vi.fn(),
-    rmSync: vi.fn(),
-  },
-  existsSync: vi.fn(),
-  rmSync: vi.fn(),
-}));
+vi.mock('fs', () => {
+  const fs = { existsSync: vi.fn(), rmSync: vi.fn() };
+  return { ...fs, default: fs };
+});
 
 // Import after mocks
 import * as fs from 'fs';
@@ -20,7 +16,11 @@ const mockRmSync = vi.mocked(fs.rmSync);
 
 describe('fileUtils', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   describe('deleteUploadedFolder', () => {
@@ -50,6 +50,29 @@ describe('fileUtils', () => {
       deleteUploadedFolder(repoPath);
 
       // Should NOT delete because it's not actually in uploads
+      expect(mockRmSync).not.toHaveBeenCalled();
+    });
+
+    it('should delete the whole extracted folder of a nested repository in UPLOAD_DIR', () => {
+      vi.stubEnv('UPLOAD_DIR', '/data/uploads');
+      mockExistsSync.mockReturnValue(true);
+
+      deleteUploadedFolder('/data/uploads/abc123_extracted/my-repo');
+
+      expect(mockRmSync).toHaveBeenCalledExactlyOnceWith('/data/uploads/abc123_extracted', {
+        recursive: true,
+        force: true,
+      });
+    });
+
+    it('should NOT delete anything in UPLOAD_DIR that was not extracted from an upload', () => {
+      vi.stubEnv('UPLOAD_DIR', '/data/uploads');
+      mockExistsSync.mockReturnValue(true);
+
+      deleteUploadedFolder('/data/uploads');
+      deleteUploadedFolder('/data/uploads/my-repo');
+      deleteUploadedFolder('/data/other_extracted/my-repo');
+
       expect(mockRmSync).not.toHaveBeenCalled();
     });
 

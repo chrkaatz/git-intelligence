@@ -14,12 +14,7 @@ export async function getCachedStats(
   }
 
   // Check if repository has new commits since cache was created
-  let currentCommitHash: string | null = null;
-  try {
-    currentCommitHash = await getLatestCommitHash(repoPath);
-  } catch (error) {
-    // If we can't get commit hash, fall through to time-based expiration
-  }
+  const currentCommitHash = await getLatestCommitHash(repoPath);
 
   // If we can't get commit hash and we previously had one, repository might be deleted/invalid
   if (!currentCommitHash && cached.latestCommitHash) {

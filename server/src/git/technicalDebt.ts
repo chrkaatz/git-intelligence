@@ -1,4 +1,5 @@
-import simpleGit from 'simple-git';
+import type { SimpleGit } from 'simple-git';
+import { createGit } from './client.js';
 import {
   getRepositories,
   getCachedTechnicalDebtIndicators,
@@ -124,7 +125,7 @@ function getRiskLevel(
  */
 async function detectCommentedOutCode(
   repoPath: string,
-  git: ReturnType<typeof simpleGit>
+  git: SimpleGit
 ): Promise<CommentedOutCode[]> {
   const commentedOut: CommentedOutCode[] = [];
 
@@ -239,10 +240,7 @@ async function detectCommentedOutCode(
 /**
  * Detect huge commits (large atomic changes)
  */
-async function detectHugeCommits(
-  repoPath: string,
-  git: ReturnType<typeof simpleGit>
-): Promise<HugeCommit[]> {
+async function detectHugeCommits(repoPath: string, git: SimpleGit): Promise<HugeCommit[]> {
   const hugeCommits: HugeCommit[] = [];
 
   try {
@@ -346,10 +344,7 @@ async function detectHugeCommits(
 /**
  * Detect WIP commits
  */
-async function detectWipCommits(
-  repoPath: string,
-  git: ReturnType<typeof simpleGit>
-): Promise<WipCommit[]> {
+async function detectWipCommits(repoPath: string, git: SimpleGit): Promise<WipCommit[]> {
   const wipCommits: WipCommit[] = [];
 
   try {
@@ -398,10 +393,7 @@ async function detectWipCommits(
 /**
  * Detect quick fix commits
  */
-async function detectQuickFixCommits(
-  repoPath: string,
-  git: ReturnType<typeof simpleGit>
-): Promise<QuickFixCommit[]> {
+async function detectQuickFixCommits(repoPath: string, git: SimpleGit): Promise<QuickFixCommit[]> {
   const quickFixCommits: QuickFixCommit[] = [];
 
   try {
@@ -452,7 +444,7 @@ async function detectQuickFixCommits(
  */
 async function detectLargeBinaryFiles(
   repoPath: string,
-  git: ReturnType<typeof simpleGit>
+  git: SimpleGit
 ): Promise<LargeBinaryFile[]> {
   const largeBinaryFiles: LargeBinaryFile[] = [];
 
@@ -537,7 +529,7 @@ async function detectLargeBinaryFiles(
  */
 async function detectVendoredCodeGrowth(
   repoPath: string,
-  git: ReturnType<typeof simpleGit>
+  git: SimpleGit
 ): Promise<VendoredCodeGrowth[]> {
   const vendoredGrowth: VendoredCodeGrowth[] = [];
 
@@ -610,7 +602,7 @@ async function detectVendoredCodeGrowth(
  */
 async function detectLongLivedBranches(
   repoPath: string,
-  git: ReturnType<typeof simpleGit>
+  git: SimpleGit
 ): Promise<LongLivedBranch[]> {
   const longLivedBranches: LongLivedBranch[] = [];
   const now = new Date();
@@ -762,7 +754,7 @@ async function detectLongLivedBranches(
  */
 async function analyzeBranchProliferation(
   repoPath: string,
-  git: ReturnType<typeof simpleGit>
+  git: SimpleGit
 ): Promise<TechnicalDebtIndicators['branchProliferation']> {
   try {
     // Find default branch
@@ -864,7 +856,7 @@ async function analyzeBranchProliferation(
  */
 async function analyzeDependencyDrift(
   repoPath: string,
-  git: ReturnType<typeof simpleGit>
+  git: SimpleGit
 ): Promise<{
   lockfiles: string[];
   dependencyBumps: DependencyBump[];
@@ -1092,7 +1084,7 @@ export async function getTechnicalDebtIndicators(
     }
   }
 
-  const git = simpleGit(repoPath);
+  const git = createGit(repoPath);
 
   const updateProgress = (progress: number, step?: string) => {
     if (step) {

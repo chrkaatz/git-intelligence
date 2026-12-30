@@ -1,4 +1,4 @@
-import simpleGit from 'simple-git';
+import { createGit } from './client.js';
 import {
   getRepositories,
   getCachedBusFactorAndOwnership,
@@ -57,7 +57,7 @@ export async function getBusFactorAndOwnership(
       return cached;
     }
   }
-  const git = simpleGit(repoPath);
+  const git = createGit(repoPath);
 
   try {
     const isRepo = await git.checkIsRepo();

@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDeveloperAnalytics } from '../developerAnalytics';
 import { getRepositoryEvolution } from '../repositoryEvolution';
 import { getStats } from '../stats';
 
@@ -58,6 +59,36 @@ describe('analysis of a real repository', () => {
       { date: '2024-01-02', loc: 25 },
       { date: '2024-01-04', loc: 5 },
     ]);
+  });
+
+  it("should count activity at the author's local time", async () => {
+    // Monday in UTC, but already Tuesday, a new month and a new year for the author
+    commit(1, 'first', '2024-12-31T00:30:00+1400');
+    commit(2, 'second', '2025-01-01T00:30:00+1400');
+
+    const { activity } = await getStats(repo, false);
+    expect(activity.hourOfDay[0]).toBe(2);
+    expect(activity.dayOfWeek).toMatchObject({ 1: 0, 2: 1, 3: 1 });
+    expect(activity.monthOfYear).toMatchObject({ 0: 1, 11: 1 });
+    expect(activity.year).toEqual({ 2024: 1, 2025: 1 });
+
+    const { authors } = await getDeveloperAnalytics(repo, false);
+    expect(authors[0].activeTimeWindows).toEqual({
+      hourOfDay: { 0: 2 },
+      dayOfWeek: { 2: 1, 3: 1 },
+    });
+  });
+
+  it('should group files by extension', async () => {
+    fs.mkdirSync(path.join(repo, 'v1.2'));
+    for (const file of ['v1.2/Makefile', 'LICENSE', '.gitignore', 'a.test.js', 'ü.js']) {
+      fs.writeFileSync(path.join(repo, file), 'line');
+    }
+    commit(1, 'first');
+
+    const { extensions } = await getStats(repo, false);
+
+    expect(extensions).toEqual({ 'no-extension': 2, gitignore: 1, js: 2, txt: 1 });
   });
 
   it('should list lightweight, annotated and shared tags with their commits', async () => {

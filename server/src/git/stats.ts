@@ -1,5 +1,6 @@
-import simpleGit from 'simple-git';
+import { createGit } from './client.js';
 import { getCachedStats, setCachedStats } from '../db.js';
+import { getAuthorLocalTime, getFileExtension } from './utils.js';
 import type { AuthorStats, ActivityStats } from './types.js';
 
 export async function getStats(repoPath: string, useCache: boolean = true) {
@@ -10,7 +11,7 @@ export async function getStats(repoPath: string, useCache: boolean = true) {
       return cached;
     }
   }
-  const git = simpleGit(repoPath);
+  const git = createGit(repoPath);
 
   try {
     const isRepo = await git.checkIsRepo();
@@ -56,12 +57,13 @@ export async function getStats(repoPath: string, useCache: boolean = true) {
       if (date > author.lastCommit) author.lastCommit = date;
 
       // Activity Stats
-      activity.hourOfDay[date.getHours()]++;
-      activity.dayOfWeek[date.getDay()]++;
-      activity.monthOfYear[date.getMonth()]++;
-
-      const year = date.getFullYear();
-      activity.year[year] = (activity.year[year] || 0) + 1;
+      const localTime = getAuthorLocalTime(commit.date);
+      if (localTime) {
+        activity.hourOfDay[localTime.hour]++;
+        activity.dayOfWeek[localTime.dayOfWeek]++;
+        activity.monthOfYear[localTime.month]++;
+        activity.year[localTime.year] = (activity.year[localTime.year] || 0) + 1;
+      }
     });
 
     const authorList = Array.from(authors.values())
@@ -77,7 +79,7 @@ export async function getStats(repoPath: string, useCache: boolean = true) {
     const extensions: Record<string, number> = {};
     files.split('\n').forEach((file) => {
       if (!file) return;
-      const ext = file.split('.').pop() || 'no-extension';
+      const ext = getFileExtension(file);
       extensions[ext] = (extensions[ext] || 0) + 1;
     });
 

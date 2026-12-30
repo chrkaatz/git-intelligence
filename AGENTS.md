@@ -160,6 +160,7 @@ src/
 ├── git/                      # Git analysis modules
 │   ├── index.ts             # Re-exports all git analysis functions
 │   ├── types.ts             # TypeScript interfaces for all analytics
+│   ├── client.ts            # createGit: use instead of simpleGit, so that timeouts can stop git
 │   ├── stats.ts             # Basic repository statistics
 │   ├── developerAnalytics.ts # Developer analytics (churn, patterns, etc.)
 │   ├── codebaseHealth.ts    # Codebase health metrics
@@ -196,7 +197,7 @@ src/
 ### Data Storage
 
 - **Database**: `server/db.json` - LowDB JSON database with schema versioning
-  - **Schema Version**: Currently v2 (supports automatic migration from v1)
+  - **Schema Version**: Currently v7 (older versions are migrated automatically). Cached results stay valid until new commits, so a fix to an analysis needs a migration that drops its cache
   - **Structure**:
     - `projects`: Array of project objects (id, name, description, timestamps)
     - `repositories`: Array of repository objects (id, projectId, path, name, timestamps)
@@ -303,7 +304,7 @@ src/
 
 2. **Git Analysis** (`server/src/git/`)
    - Modular structure with separate files for each analysis type
-   - Uses `simple-git` for Git operations
+   - Uses `simple-git` for Git operations, through `createGit` from `client.ts`
    - **stats.ts**: Basic statistics (commits, authors, activity, extensions, LOC)
    - **developerAnalytics.ts**: Extended developer metrics (churn, fix/revert ratios, signed commits, longitudinal patterns)
    - **codebaseHealth.ts**: Hotspots, change coupling, stability, complexity
@@ -352,7 +353,7 @@ src/
    - Optional `name` parameter for custom repository name
    - Optional `replace` flag to replace existing repository with same path
    - Original ZIP file cleaned up after extraction
-   - Extracted files remain in `uploads/` directory (not cleaned up automatically)
+   - Extracted files remain in `uploads/` directory until the repository or its project is removed
 
 ### Routing Patterns
 
@@ -663,7 +664,7 @@ cd server && npm run build
    - `repositoryEvolution.ts` for evolution analysis
    - `busFactor.ts` for bus factor analysis
    - `socialNetwork.ts` for social network analysis
-2. Use `simple-git` methods for Git operations
+2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly)
 3. Use caching utilities from `server/src/db/cache.ts` if appropriate
 4. Return data in format matching TypeScript interfaces from `git/types.ts`
 5. Update frontend types in `api.ts` if structure changes

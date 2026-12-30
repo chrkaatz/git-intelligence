@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getRiskAnalytics, getCrossRepoRiskAnalytics } from '../riskAnalytics';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { getRepositories } from '../../db';
 import { getCodebaseHealth } from '../codebaseHealth';
 import { getBusFactorAndOwnership } from '../busFactor';

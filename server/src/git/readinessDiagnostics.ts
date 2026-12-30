@@ -1,4 +1,4 @@
-import simpleGit from 'simple-git';
+import { createGit } from './client.js';
 import {
   getRepositories,
   getCachedAIInsights,
@@ -100,7 +100,7 @@ export async function getReadinessDiagnostics(
     }
   }
 
-  const git = simpleGit(repoPath);
+  const git = createGit(repoPath);
   const isRepo = await git.checkIsRepo();
   if (!isRepo) {
     throw new Error('Not a git repository');

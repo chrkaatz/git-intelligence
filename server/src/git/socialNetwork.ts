@@ -1,4 +1,4 @@
-import simpleGit from 'simple-git';
+import { createGit } from './client.js';
 import {
   getRepositories,
   getCachedSocialNetworkAnalysis,
@@ -60,7 +60,7 @@ export async function getSocialNetworkAnalysis(
       return cached;
     }
   }
-  const git = simpleGit(repoPath);
+  const git = createGit(repoPath);
 
   try {
     const isRepo = await git.checkIsRepo();
@@ -502,7 +502,7 @@ export async function getCrossRepoSocialNetworkAnalysis(
 
   // Analyze each repository
   for (const repo of repositories) {
-    const git = simpleGit(repo.path);
+    const git = createGit(repo.path);
     const isRepo = await git.checkIsRepo();
     if (!isRepo) continue;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getReadinessDiagnostics } from '../readinessDiagnostics';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { getCachedReadinessDiagnostics, setCachedReadinessDiagnostics } from '../../db/cache';
 import {
   clearCachedAIInsights,

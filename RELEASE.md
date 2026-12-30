@@ -14,6 +14,15 @@
   - Added `sinceMonths` support to repository evolution endpoints.
   - Default evolution analysis now uses the last 12 months to reduce memory pressure; `sinceMonths=0` enables full history.
 
+### 🐛 Fixes
+
+- Uploads larger than 1 MB no longer fail in Docker (the Nginx limit now matches the server's 100 MB limit).
+- Removing an uploaded repository now also deletes its files when `UPLOAD_DIR` is set, as it is in Docker.
+- Files without an extension are now counted as `no-extension` instead of by their path.
+- Activity by hour, weekday, month and year now uses the author's local time instead of the server's timezone.
+- "Analyze All" steps that time out now stop their git processes.
+- Cached statistics and developer analytics are recalculated once after the update (schema version 7).
+
 ---
 
 ## v0.3.1

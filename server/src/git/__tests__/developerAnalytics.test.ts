@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getDeveloperAnalytics, getCrossRepoDeveloperAnalytics } from '../developerAnalytics';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { getRepositories, getOllamaSettings, getCachedDeveloperAnalytics } from '../../db';
 import { generateInsights } from '../../services/aiAnalysis';
 

@@ -9,6 +9,7 @@ import {
   migrateToSchemaV2,
   migrateToSchemaV5,
   migrateToSchemaV6,
+  migrateToSchemaV7,
   defaultData,
 } from '../database';
 import type { DatabaseSchema } from '../types';
@@ -298,6 +299,28 @@ describe('database', () => {
 
       expect(db.data.schemaVersion).toBe(6);
       expect(db.data.readinessDiagnosticsCache).toEqual({});
+    });
+  });
+
+  describe('migrateToSchemaV7', () => {
+    it('should drop only the cached results that were wrong', async () => {
+      const project = { id: '1', name: 'P', createdAt: '', updatedAt: '' };
+      const db = new Low<DatabaseSchema>(new Memory<DatabaseSchema>(), {
+        projects: [project],
+        repositories: [],
+        analysisCache: { '/repo': { stats: {}, cachedAt: '', repoPath: '/repo' } },
+        developerAnalyticsCache: { '/repo': { analytics: {}, cachedAt: '', repoPath: '/repo' } },
+        codebaseHealthCache: { '/repo': { health: {}, cachedAt: '', repoPath: '/repo' } },
+        schemaVersion: 6,
+      } as unknown as DatabaseSchema);
+
+      await migrateToSchemaV7(db);
+
+      expect(db.data.schemaVersion).toBe(7);
+      expect(db.data.analysisCache).toEqual({});
+      expect(db.data.developerAnalyticsCache).toEqual({});
+      expect(db.data.codebaseHealthCache).toHaveProperty('/repo');
+      expect(db.data.projects).toEqual([project]);
     });
   });
 

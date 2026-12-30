@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getTechnicalDebtIndicators, getCrossRepoTechnicalDebtIndicators } from '../technicalDebt';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import {
   getRepositories,
   getCachedTechnicalDebtIndicators,

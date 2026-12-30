@@ -6,35 +6,14 @@ import {
   removeRepository,
   reorderRepositories,
 } from '../db.js';
-import simpleGit from 'simple-git';
+import { createGit } from '../git/client.js';
 import { clearCache } from '../db/cache.js';
 import fs from 'fs';
 import { classifyAnalysisStepError } from './analysisErrors.js';
+import { runWithTimeout } from './runWithTimeout.js';
 
 const router = Router();
 const ANALYZE_STEP_TIMEOUT_MS = 180000; // 3 minutes per step
-
-const runWithTimeout = async <T>(
-  fn: () => Promise<T>,
-  timeoutMs: number,
-  stepName: string
-): Promise<T> => {
-  let timeoutId: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      fn(),
-      new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          reject(new Error(`${stepName} timed out after ${Math.round(timeoutMs / 1000)}s`));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-  }
-};
 
 router.get('/', async (req: Request, res: Response) => {
   try {
@@ -146,7 +125,7 @@ router.post('/:id/fetch', async (req: Request, res: Response) => {
     }
 
     // Initialize git for this repository
-    const git = simpleGit(repository.path);
+    const git = createGit(repository.path);
 
     // Check if it's a valid git repository
     const isRepo = await git.checkIsRepo();

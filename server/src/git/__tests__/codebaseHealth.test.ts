@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getCodebaseHealth, getCrossRepoCodebaseHealth } from '../codebaseHealth';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import {
   getCachedCodebaseHealth,
   setCachedCodebaseHealth,

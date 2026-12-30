@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getBusFactorAndOwnership, getCrossRepoBusFactorAndOwnership } from '../busFactor';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { getRepositories, getOllamaSettings, getCachedBusFactorAndOwnership } from '../../db';
 import { generateInsights } from '../../services/aiAnalysis';
 

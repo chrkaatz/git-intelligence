@@ -1,8 +1,9 @@
 import multer from 'multer';
+import { getUploadDir } from './uploads.js';
 
 // Configure multer for file uploads
 export const upload = multer({
-  dest: process.env.UPLOAD_DIR || 'uploads/',
+  dest: getUploadDir(),
   limits: {
     fileSize: 100 * 1024 * 1024, // 100MB limit
   },

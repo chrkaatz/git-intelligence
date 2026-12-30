@@ -32,7 +32,7 @@ export const defaultData: DatabaseSchema = {
   socialNetworkAnalysisCache: {},
   readinessDiagnosticsCache: {},
   ollamaSettings: defaultOllamaSettings,
-  schemaVersion: 6, // Current schema version
+  schemaVersion: 7, // Current schema version
 };
 
 // Initialize database
@@ -131,6 +131,11 @@ export async function getDb(): Promise<Low<DatabaseSchema>> {
   // Migrate to schema version 6 (readiness diagnostics cache)
   if (!db.data.schemaVersion || db.data.schemaVersion < 6) {
     await migrateToSchemaV6(db);
+  }
+
+  // Migrate to schema version 7 (drop results with wrong activity times and file types)
+  if (!db.data.schemaVersion || db.data.schemaVersion < 7) {
+    await migrateToSchemaV7(db);
   }
 
   if (!db.data.projects) {
@@ -310,6 +315,18 @@ export async function migrateToSchemaV6(db: Low<DatabaseSchema>): Promise<void> 
   db.data.schemaVersion = 6;
   await db.write();
   console.log('Initialized readiness diagnostics cache');
+}
+
+// Cached results stay valid until a repository has new commits, so a fix to an analysis
+// only shows after its cached results are dropped
+export async function migrateToSchemaV7(db: Low<DatabaseSchema>): Promise<void> {
+  console.log('Migrating database to schema version 7 (recalculating statistics)...');
+
+  db.data.analysisCache = {};
+  db.data.developerAnalyticsCache = {};
+
+  db.data.schemaVersion = 7;
+  await db.write();
 }
 
 // Reset database instance (useful for testing)

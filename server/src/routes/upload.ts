@@ -2,8 +2,9 @@ import { Router, Request, Response } from 'express';
 import AdmZip from 'adm-zip';
 import path from 'path';
 import fs from 'fs';
-import simpleGit from 'simple-git';
+import { createGit } from '../git/client.js';
 import { upload } from '../config/multer.js';
+import { EXTRACTED_SUFFIX } from '../config/uploads.js';
 import { addRepository } from '../db.js';
 
 const router = Router();
@@ -34,7 +35,7 @@ router.post('/', upload.single('file'), async (req: Request, res: Response) => {
   try {
     const zip = new AdmZip(req.file.path);
     const uploadBaseDir = path.dirname(req.file.path);
-    extractPath = path.join(uploadBaseDir, req.file.filename + '_extracted');
+    extractPath = path.join(uploadBaseDir, req.file.filename + EXTRACTED_SUFFIX);
 
     // Create directory if it doesn't exist
     if (!fs.existsSync(extractPath)) {
@@ -60,7 +61,7 @@ router.post('/', upload.single('file'), async (req: Request, res: Response) => {
     }
 
     // Validate that this is actually a git repository
-    const git = simpleGit(repoPath);
+    const git = createGit(repoPath);
     const isRepo = await git.checkIsRepo();
 
     if (!isRepo) {

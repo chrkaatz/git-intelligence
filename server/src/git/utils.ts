@@ -1,4 +1,5 @@
-import simpleGit from 'simple-git';
+import path from 'path';
+import { createGit, throwIfGitAborted } from './client.js';
 import type {
   AuthorData,
   LongitudinalPatterns,
@@ -22,6 +23,34 @@ export function formatMonth(date: Date): string {
   const year = date.getFullYear();
   const month = (date.getMonth() + 1).toString().padStart(2, '0');
   return `${year}-${month}`;
+}
+
+/**
+ * Reads the hour, weekday, month and year from a git ISO date as the author's clock showed them.
+ * A Date object can't do this: it drops the UTC offset and uses the server's timezone.
+ */
+export function getAuthorLocalTime(
+  isoDate: string
+): { hour: number; dayOfWeek: number; month: number; year: number } | null {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):/);
+  if (!match) return null;
+  const [year, month, day, hour] = match.slice(1).map(Number);
+  return {
+    hour,
+    dayOfWeek: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
+    month: month - 1,
+    year,
+  };
+}
+
+/**
+ * Get the extension of a path from git ls-files, without the dot
+ */
+export function getFileExtension(filePath: string): string {
+  // Git puts paths with special characters in quotes
+  const fileName = path.posix.basename(filePath.replace(/^"(.*)"$/, '$1'));
+  const lastDot = fileName.lastIndexOf('.');
+  return (lastDot >= 0 && fileName.slice(lastDot + 1)) || 'no-extension';
 }
 
 // Normalize email for deduplication
@@ -383,10 +412,13 @@ export function calculateLongitudinalPatterns(
 /**
  * Get the latest commit hash from a repository
  * Returns null if the repository is invalid or has no commits
+ * Throws if the analysis was aborted, so that the cache functions neither store its partial
+ * result nor take the repository for a deleted one
  */
 export async function getLatestCommitHash(repoPath: string): Promise<string | null> {
+  throwIfGitAborted();
   try {
-    const git = simpleGit(repoPath);
+    const git = createGit(repoPath);
     const isRepo = await git.checkIsRepo();
     if (!isRepo) {
       return null;
@@ -396,6 +428,7 @@ export async function getLatestCommitHash(repoPath: string): Promise<string | nu
     const latestCommit = await git.raw(['log', '--all', '-1', '--format=%H']);
     return latestCommit.trim() || null;
   } catch (error) {
+    throwIfGitAborted();
     console.error(`Error getting latest commit hash for ${repoPath}:`, error);
     return null;
   }

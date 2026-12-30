@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getSocialNetworkAnalysis, getCrossRepoSocialNetworkAnalysis } from '../socialNetwork';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { getRepositories } from '../../db';
 
 // Mock dependencies

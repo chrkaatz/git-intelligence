@@ -1,4 +1,4 @@
-import simpleGit from 'simple-git';
+import { createGit } from './client.js';
 import {
   getRepositories,
   getCachedDeveloperAnalytics,
@@ -16,6 +16,7 @@ import type {
   AuthorData,
 } from './types.js';
 import {
+  getAuthorLocalTime,
   normalizeEmail,
   mergeAuthorsBySimilarity,
   calculateLongitudinalPatterns,
@@ -60,7 +61,7 @@ export async function getDeveloperAnalytics(
       return cached;
     }
   }
-  const git = simpleGit(repoPath);
+  const git = createGit(repoPath);
 
   try {
     const isRepo = await git.checkIsRepo();
@@ -193,12 +194,14 @@ export async function getDeveloperAnalytics(
         if (isSigned) author.signedCommits++;
 
         // Track active time windows
-        const hour = date.getHours();
-        const dayOfWeek = date.getDay();
-        author.activeTimeWindows.hourOfDay[hour] =
-          (author.activeTimeWindows.hourOfDay[hour] || 0) + 1;
-        author.activeTimeWindows.dayOfWeek[dayOfWeek] =
-          (author.activeTimeWindows.dayOfWeek[dayOfWeek] || 0) + 1;
+        const localTime = getAuthorLocalTime(dateStr);
+        if (localTime) {
+          const { hour, dayOfWeek } = localTime;
+          author.activeTimeWindows.hourOfDay[hour] =
+            (author.activeTimeWindows.hourOfDay[hour] || 0) + 1;
+          author.activeTimeWindows.dayOfWeek[dayOfWeek] =
+            (author.activeTimeWindows.dayOfWeek[dayOfWeek] || 0) + 1;
+        }
 
         continue;
       }
