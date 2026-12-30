@@ -1,4 +1,5 @@
 import { createGit } from './client.js';
+import { getDateRangeArgs } from './dateRange.js';
 import {
   getRepositories,
   getCachedBusFactorAndOwnership,
@@ -69,6 +70,7 @@ export async function getBusFactorAndOwnership(
     const numstatRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aN|%aE|%ad',
       '--date=iso',

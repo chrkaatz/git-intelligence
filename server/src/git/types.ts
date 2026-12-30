@@ -92,6 +92,14 @@ export interface ActivityStats {
   year: Record<number, number>;
 }
 
+export interface GitStats {
+  summary: { totalCommits: number; totalAuthors: number; totalFiles: number };
+  authors: (AuthorStats & { percentage: string })[];
+  activity: ActivityStats;
+  extensions: Record<string, number>;
+  locHistory: { date: string; loc: number }[];
+}
+
 export type AuthorData = {
   name: string;
   email: string;
@@ -292,7 +300,6 @@ export interface RepositoryEvolution {
   averageCommitsPerDay: number;
   averageChurnRatio: number;
   refactorCount: number;
-  analysisWindowMonths?: number;
   aiInsights?: string;
 }
 

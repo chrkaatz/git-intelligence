@@ -65,7 +65,7 @@ export function ReadinessDiagnosticsDisplay({ data }: ReadinessDiagnosticsDispla
             </dd>
           </div>
           <div>
-            <dt className="text-gray-500 dark:text-gray-400">Firefighting commits (1y)</dt>
+            <dt className="text-gray-500 dark:text-gray-400">Firefighting commits</dt>
             <dd className="mt-1 font-medium text-gray-900 dark:text-white">
               {data.firefightingCommits.length}
             </dd>
@@ -115,9 +115,7 @@ export function ReadinessDiagnosticsDisplay({ data }: ReadinessDiagnosticsDispla
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Contributors (all time)
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">All contributors</h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 mb-3">
             From <span className="font-mono">git shortlog -sn --no-merges</span>.
           </p>
@@ -149,9 +147,11 @@ export function ReadinessDiagnosticsDisplay({ data }: ReadinessDiagnosticsDispla
       </div>
 
       <section>
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Firefighting (1y)</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          Firefighting ({data.windows.firefightingSince})
+        </h2>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 mb-3">
-          Commits in the last year whose subject matches{' '}
+          Commits whose subject matches{' '}
           <span className="font-mono">revert|hotfix|emergency|rollback</span>.
         </p>
         {data.firefightingCommits.length === 0 ? (

@@ -83,6 +83,7 @@ git-intelligence/
 ```
 src/
 ├── api.ts                    # API client with TypeScript interfaces
+├── dateRange.ts              # Selected period (localStorage), added to all analysis requests
 ├── main.tsx                  # React entry point with TanStack Router
 ├── index.css                 # Global styles
 ├── routeTree.gen.ts          # Auto-generated route tree (TanStack Router)
@@ -159,6 +160,7 @@ src/
 │   ├── index.ts             # Re-exports all git analysis functions
 │   ├── types.ts             # TypeScript interfaces for all analytics
 │   ├── uploadedRepository.ts # Removes settings and hooks that run commands from uploads
+│   ├── dateRange.ts         # Date range of the current request, for git logs and cache keys
 │   ├── client.ts            # createGit: use instead of simpleGit, so that timeouts can stop git
 │   ├── stats.ts             # Basic repository statistics
 │   ├── developerAnalytics.ts # Developer analytics (churn, patterns, etc.)
@@ -169,7 +171,11 @@ src/
 ├── services/                 # External service integrations
 │   ├── ollama.ts            # Ollama API client (connection, completion, analysis)
 │   └── aiAnalysis.ts        # AI-powered analysis generation
+├── queue/
+│   ├── jobQueue.ts          # Runs up to two jobs at a time
+│   └── analyzeAll.ts        # "Analyze All" jobs, resumed after a restart
 ├── middleware/
+│   ├── dateRange.ts         # Applies `since` and `until` to the analyses of a request
 │   ├── localOnly.ts         # Refuses requests from other websites and hosts
 │   └── errorHandler.ts
 ├── routes/                   # API route handlers
@@ -198,13 +204,14 @@ src/
 
 ### Data Storage
 
-- **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. Return copies of the data, not the data itself
-  - **Schema Version**: Currently v7 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
+- **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. In it, don't write to the value of `??=` directly (`(draft.x ??= {}).y = 1`), as lowdb loses that. Return copies of the data, not the data itself
+  - **Schema Version**: Currently v8 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
   - **Structure**:
     - `projects`: Array of project objects (id, name, description, timestamps)
     - `repositories`: Array of repository objects (id, projectId, path, name, timestamps)
     - `analysisCache`: Cached analysis results keyed by repository path
     - `codebaseHealthCache`: Cached codebase health results keyed by repository path
+    - `analyzeAllJobs`: Unfinished "Analyze All" jobs, resumed on start (`queue/analyzeAll.ts`)
     - `schemaVersion`: Current schema version number
   - **Migration**: Automatic migration from old `projects.json` format (repositories as projects)
 - **Upload Directory**: `server/uploads/` - Temporary storage for uploaded ZIP files and extracted repositories
@@ -280,7 +287,7 @@ src/
      - `DELETE /repositories/:id` - Remove repository
    - **Upload**:
      - `POST /upload` - Upload ZIP archive (multipart/form-data, requires projectId)
-   - **Analytics** (all support `?refresh=true` to bypass cache):
+   - **Analytics** (all support `?refresh=true` to bypass cache, and `since` / `until` as `YYYY-MM-DD`):
      - `GET /stats?repoId=<id>` - Basic repository statistics
      - `GET /developer-analytics?repoId=<id>` - Developer analytics
      - `GET /cross-repo-developer-analytics?projectId=<id>` - Cross-repo developer analytics
@@ -606,7 +613,6 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
 - Codebase health change-coupling uses bounded pair generation to avoid OOM on huge repositories.
 - For oversized commit/file combinations, coupling results may be truncated and should be treated as sampled/bounded output.
 - Analyze-all routes classify timeout/resource-limit failures with clearer error messages.
-- Repository evolution supports `sinceMonths` with a default 12-month analysis window for stability (`0` = full history).
 
 ### Port Configuration
 
@@ -675,7 +681,7 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
    - `repositoryEvolution.ts` for evolution analysis
    - `busFactor.ts` for bus factor analysis
    - `socialNetwork.ts` for social network analysis
-2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly). Read authors with `%aN` and `%aE`, which apply the `.mailmap`, not with `%an` and `%ae`
+2. Use `createGit(repoPath)` from `git/client.ts` for Git operations (not `simpleGit` directly). Read authors with `%aN` and `%aE`, which apply the `.mailmap`, not with `%an` and `%ae`. Add `...getDateRangeArgs()` from `git/dateRange.ts` to every log that counts commits, and use `analyzeWithEarlierCommits` for results that need the commits from before the range
 3. Use caching utilities from `server/src/db/cache.ts` if appropriate
 4. Return data in format matching TypeScript interfaces from `git/types.ts`
 5. Update frontend types in `api.ts` if structure changes
@@ -756,7 +762,6 @@ When implementing new features or making significant changes, always update the 
 - Dedicated Settings Page migration
 - **Code Coverage Overlay** in Risk Analytics
 - Large-repository codebase-health coupling guardrails and clearer analyze-all failure classification
-- Repository evolution `sinceMonths` windowing with 12-month default
 - Enhanced Repository Evolution with trendlines
 - Documentation update requirements for AI assistants
 - Ollama integration for AI-powered analysis

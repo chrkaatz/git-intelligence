@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import type { Project, Repository, AnalyzeAllJobStatus } from '../api';
 import {
   runAllAnalyses,
@@ -121,9 +122,15 @@ export function ProjectsList({
           }, 8000);
         }
       } catch (err) {
-        console.error(`Status polling failed for ${key}:`, err);
+        // The server continues its jobs after a restart, so only stop when it doesn't know this one
+        if (!isAxiosError(err) || err.response?.status !== 404) return;
         clearInterval(interval);
         pollingIntervalsRef.current.delete(key);
+        setAnalysisJobs((prev) => {
+          const next = new Map(prev);
+          next.delete(key);
+          return next;
+        });
       }
     }, 1000);
 

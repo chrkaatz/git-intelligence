@@ -25,11 +25,11 @@ import {
   getCachedAIInsights,
   setCachedAIInsights,
 } from '../db.js';
+import { dateRange } from '../middleware/dateRange.js';
 import { jobQueue } from '../queue/jobQueue.js';
 import { generateInsights } from '../services/aiAnalysis.js';
 
 const router = Router();
-const DEFAULT_EVOLUTION_WINDOW_MONTHS = 12;
 
 // Helper function to resolve repository ID to path
 async function resolveRepositoryPath(repoId: string): Promise<string> {
@@ -40,21 +40,7 @@ async function resolveRepositoryPath(repoId: string): Promise<string> {
   return repository.path;
 }
 
-function parseSinceMonths(
-  value: unknown,
-  defaultValue: number = DEFAULT_EVOLUTION_WINDOW_MONTHS
-): number {
-  if (typeof value !== 'string' || value.trim() === '') {
-    return defaultValue;
-  }
-
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    return defaultValue;
-  }
-
-  return Math.floor(parsed);
-}
+router.use(dateRange);
 
 // Basic statistics
 router.get('/stats', async (req: Request, res: Response) => {
@@ -151,7 +137,7 @@ router.get('/cross-repo-codebase-health', async (req: Request, res: Response) =>
 
 // Repository evolution
 router.get('/repository-evolution', async (req: Request, res: Response) => {
-  const { repoId, refresh, ai, sinceMonths } = req.query;
+  const { repoId, refresh, ai } = req.query;
   if (!repoId || typeof repoId !== 'string') {
     return res.status(400).json({ error: 'Repository ID is required' });
   }
@@ -159,12 +145,7 @@ router.get('/repository-evolution', async (req: Request, res: Response) => {
     const repoPath = await resolveRepositoryPath(repoId);
     const useCache = refresh !== 'true';
     const includeAIInsights = ai === 'true' ? true : undefined;
-    const evolution = await getRepositoryEvolution(
-      repoPath,
-      useCache,
-      includeAIInsights,
-      parseSinceMonths(sinceMonths)
-    );
+    const evolution = await getRepositoryEvolution(repoPath, useCache, includeAIInsights);
     res.json(evolution);
   } catch (error: any) {
     console.error(error);
@@ -176,17 +157,13 @@ router.get('/repository-evolution', async (req: Request, res: Response) => {
 });
 
 router.get('/cross-repo-repository-evolution', async (req: Request, res: Response) => {
-  const { projectId, refresh, sinceMonths } = req.query;
+  const { projectId, refresh } = req.query;
   if (!projectId || typeof projectId !== 'string') {
     return res.status(400).json({ error: 'Project ID is required' });
   }
   try {
     const useCache = refresh !== 'true';
-    const evolution = await getCrossRepoRepositoryEvolution(
-      projectId,
-      useCache,
-      parseSinceMonths(sinceMonths)
-    );
+    const evolution = await getCrossRepoRepositoryEvolution(projectId, useCache);
     res.json(evolution);
   } catch (error) {
     console.error(error);
@@ -371,23 +348,7 @@ router.get('/technical-debt-indicators', async (req: Request, res: Response) => 
 
     // Start the analysis in the background (queue will handle concurrency)
     (async () => {
-      // Wait for job to be ready (queue will start it when capacity is available)
-      const waitForJob = () => {
-        return new Promise<void>((resolve) => {
-          const checkJob = () => {
-            const job = jobQueue.getJob(jobId);
-            if (job && job.status === 'running') {
-              console.log(`[Technical Debt] Job ${jobId} is now running`);
-              resolve();
-            } else {
-              setTimeout(checkJob, 100);
-            }
-          };
-          checkJob();
-        });
-      };
-
-      await waitForJob();
+      await jobQueue.waitUntilRunning(jobId);
 
       try {
         const indicators = await getTechnicalDebtIndicators(

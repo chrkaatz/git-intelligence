@@ -12,13 +12,16 @@ const mockAxiosInstance = {
   post: vi.fn(),
   put: vi.fn(),
   delete: vi.fn(),
+  interceptors: { request: { use: vi.fn() } },
 };
 
 describe('API Functions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Mock axios.create to return our mock instance
-    mockedAxios.create.mockReturnValue(mockAxiosInstance as ReturnType<typeof axios.create>);
+    mockedAxios.create.mockReturnValue(
+      mockAxiosInstance as unknown as ReturnType<typeof axios.create>
+    );
   });
 
   describe('Projects API', () => {

@@ -1,5 +1,6 @@
 import type { SimpleGit } from 'simple-git';
 import { createGit } from './client.js';
+import { analyzeWithEarlierCommits, getAnalysisDate, getDateRangeArgs } from './dateRange.js';
 import {
   getCachedCodebaseHealth,
   setCachedCodebaseHealth,
@@ -296,6 +297,7 @@ export async function getCodebaseHealth(
     const numstatRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%ad',
       '--date=iso',
@@ -508,15 +510,19 @@ export async function getCodebaseHealth(
       .slice(0, COUPLING_MAX_RESULTS);
 
     // 3. Stability
-    const now = new Date();
+    const now = getAnalysisDate();
+    // In a date range, no file would be older than its start
+    const withEarlierCommits = await analyzeWithEarlierCommits(() =>
+      getCodebaseHealth(repoPath, useCache)
+    );
+    const fullAges = new Map(withEarlierCommits?.stability.files.map((f) => [f.file, f.ageDays]));
     const stabilityFiles: StabilityFile[] = Array.from(fileFirstSeen.keys())
       .map((file) => {
         const firstSeen = fileFirstSeen.get(file)!;
         const lastSeen = fileLastSeen.get(file)!;
-        const ageDays = Math.max(
-          1,
-          Math.floor((now.getTime() - firstSeen.getTime()) / (1000 * 60 * 60 * 24))
-        );
+        const ageDays =
+          fullAges.get(file) ??
+          Math.max(1, Math.floor((now.getTime() - firstSeen.getTime()) / (1000 * 60 * 60 * 24)));
         const changeFrequency = fileChangeCount.get(file) || 0;
         const changesPerDay = ageDays > 0 ? changeFrequency / ageDays : 0;
 

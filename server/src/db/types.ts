@@ -1,3 +1,5 @@
+import type { DateRange } from '../git/dateRange.js';
+
 export interface Repository {
   id: string;
   projectId: string;
@@ -88,6 +90,15 @@ export interface CachedAIInsights {
   latestCommitHash?: string; // Latest commit hash when cached
 }
 
+// Has either a repoId or a projectId
+export interface AnalyzeAllJob {
+  id: string;
+  repoId?: string;
+  projectId?: string;
+  range: DateRange;
+  attempts: number; // How often a server started it
+}
+
 export interface OllamaSettings {
   enabled: boolean; // Whether Ollama integration is enabled
   host: string; // Ollama host (default: 'localhost')
@@ -109,6 +120,7 @@ export interface DatabaseSchema {
   socialNetworkAnalysisCache?: Record<string, CachedSocialNetworkAnalysis>; // keyed by repository path
   readinessDiagnosticsCache?: Record<string, CachedReadinessDiagnostics>; // keyed by repository path
   aiInsightsCache?: Record<string, CachedAIInsights>; // keyed by `${repoPath}:${analysisType}`
+  analyzeAllJobs?: Record<string, AnalyzeAllJob>; // Jobs that are not finished, keyed by ID
   ollamaSettings?: OllamaSettings; // Ollama configuration settings
   schemaVersion?: number; // Track schema version for migrations
 }

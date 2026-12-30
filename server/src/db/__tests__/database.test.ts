@@ -11,6 +11,7 @@ import {
   migrateToSchemaV5,
   migrateToSchemaV6,
   migrateToSchemaV7,
+  migrateToSchemaV8,
   defaultData,
 } from '../database';
 import type { DatabaseSchema } from '../types';
@@ -305,6 +306,25 @@ describe('database', () => {
       expect(data.developerAnalyticsCache).toEqual({});
       expect(data.codebaseHealthCache).toHaveProperty('/repo');
       expect(data.projects).toEqual([project]);
+    });
+  });
+
+  describe('migrateToSchemaV8', () => {
+    it('should drop the repository evolution and its insights', () => {
+      const data = {
+        analysisCache: { '/repo': {} },
+        repositoryEvolutionCache: { '/repo': {} },
+        aiInsightsCache: {
+          '/repo:repository-evolution': { analysisType: 'repository-evolution' },
+          '/repo:codebase-health': { analysisType: 'codebase-health' },
+        },
+      } as unknown as DatabaseSchema;
+
+      migrateToSchemaV8(data);
+
+      expect(data.repositoryEvolutionCache).toEqual({});
+      expect(Object.keys(data.aiInsightsCache!)).toEqual(['/repo:codebase-health']);
+      expect(data.analysisCache).toHaveProperty('/repo');
     });
   });
 });

@@ -1,5 +1,6 @@
 import path from 'path';
 import { createGit, throwIfGitAborted } from './client.js';
+import { getAnalysisDate } from './dateRange.js';
 import type {
   AuthorData,
   LongitudinalPatterns,
@@ -276,7 +277,7 @@ export function calculateLongitudinalPatterns(
   authors: Map<string, AuthorData>,
   allCommits: Array<{ authorName: string; authorEmail: string; date: Date }>
 ): LongitudinalPatterns {
-  const now = new Date();
+  const now = getAnalysisDate();
   const DORMANT_THRESHOLD_DAYS = 90; // 3 months
   const INACTIVE_THRESHOLD_DAYS = 365; // 1 year
 

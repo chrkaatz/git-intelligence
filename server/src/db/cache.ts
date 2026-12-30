@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getDb } from './database.js';
 import { getLatestCommitHash } from '../git/utils.js';
+import { getDateRangeKey } from '../git/dateRange.js';
 import type { DatabaseSchema } from './types.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -10,7 +11,7 @@ const ANALYSIS_MAX_AGE_MS = 30 * DAY_MS;
 const AI_INSIGHTS_MAX_AGE_MS = DAY_MS;
 
 // Every cache is keyed by repository path, except for the AI insights,
-// which are keyed by `${repoPath}:${analysisType}`
+// which are keyed by `${repoPath}:${analysisType}`. Results for a date range have it at the end.
 const CACHE_NAMES = [
   'analysisCache',
   'developerAnalyticsCache',
@@ -28,7 +29,9 @@ type CacheName = (typeof CACHE_NAMES)[number];
 
 interface CacheEntry {
   cachedAt: string;
+  repoPath?: string;
   latestCommitHash?: string;
+  hasDateRange?: boolean;
 }
 
 /**
@@ -50,16 +53,17 @@ async function getRepositoryVersion(repoPath: string): Promise<string | null> {
 
 /**
  * Reads a value from a cache, and removes it when it is outdated.
- * It is valid as long as the repository has no new commits and the same .mailmap. maxAgeMs only counts when the
- * commit hash was not available, neither now nor when the value was cached.
+ * It is valid as long as the repository has no new commits and the same .mailmap. maxAgeMs only
+ * counts when the commit hash was not available, neither now nor when the value was cached.
  */
 async function readCache(
   cacheName: CacheName,
-  key: string,
+  baseKey: string,
   repoPath: string,
   valueField: string,
   maxAgeMs: number
 ): Promise<any | null> {
+  const key = baseKey + getDateRangeKey();
   const database = await getDb();
   const cached: CacheEntry | undefined = database.data[cacheName]?.[key];
   if (!cached) {
@@ -86,10 +90,12 @@ async function readCache(
 
 async function writeCache(
   cacheName: CacheName,
-  key: string,
+  baseKey: string,
   repoPath: string,
   value: Record<string, unknown>
 ): Promise<void> {
+  const rangeKey = getDateRangeKey();
+  const key = baseKey + rangeKey;
   const database = await getDb();
   const latestCommitHash = await getRepositoryVersion(repoPath);
   const entry = {
@@ -97,9 +103,19 @@ async function writeCache(
     cachedAt: new Date().toISOString(),
     repoPath,
     latestCommitHash: latestCommitHash || undefined,
+    hasDateRange: rangeKey ? true : undefined,
   };
   database.update((draft) => {
-    const cache = (draft[cacheName] ??= {}) as Record<string, CacheEntry>;
+    // Not in one statement, as lowdb loses changes to the value of ??=
+    draft[cacheName] ??= {};
+    const cache = draft[cacheName] as Record<string, CacheEntry>;
+    // A range like "last 30 days" is another one every day, so the old ones would pile up
+    for (const [oldKey, old] of Object.entries(cache)) {
+      const age = Date.now() - new Date(old.cachedAt).getTime();
+      if (old.hasDateRange && old.repoPath === repoPath && age > DAY_MS) {
+        delete cache[oldKey];
+      }
+    }
     cache[key] = entry;
   });
 }
@@ -241,9 +257,10 @@ export async function setCachedAIInsights(
 }
 
 export async function clearCachedAIInsights(repoPath: string, analysisType: string): Promise<void> {
+  const key = `${repoPath}:${analysisType}${getDateRangeKey()}`;
   const database = await getDb();
   database.update((draft) => {
-    delete draft.aiInsightsCache?.[`${repoPath}:${analysisType}`];
+    delete draft.aiInsightsCache?.[key];
   });
 }
 
@@ -252,11 +269,11 @@ export async function clearCachedAIInsights(repoPath: string, analysisType: stri
  */
 export function removeRepositoryCache(draft: DatabaseSchema, repoPath: string): void {
   for (const cacheName of CACHE_NAMES) {
-    delete draft[cacheName]?.[repoPath];
-  }
-  for (const key of Object.keys(draft.aiInsightsCache ?? {})) {
-    if (key.startsWith(`${repoPath}:`)) {
-      delete draft.aiInsightsCache?.[key];
+    const cache = (draft[cacheName] ?? {}) as Record<string, CacheEntry>;
+    for (const [key, entry] of Object.entries(cache)) {
+      if (entry.repoPath === repoPath) {
+        delete cache[key];
+      }
     }
   }
 }

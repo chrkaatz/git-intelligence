@@ -235,9 +235,14 @@ export function TechnicalDebtIndicatorsView() {
     return () => {
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
+        // Nobody else would remove the notification, and the timeout would report an error
+        isFetchingRef.current = false;
+        if (loadingNotificationIdRef.current) {
+          removeNotification(loadingNotificationIdRef.current);
+        }
       }
     };
-  }, []);
+  }, [removeNotification]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only fetch when the repository changes
   useEffect(() => {

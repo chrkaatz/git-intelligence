@@ -38,10 +38,9 @@ export class JobQueue extends EventEmitter {
   createJob(
     type: string,
     dataOrProgress?: any | ((progress: number, step?: string) => void),
-    onProgress?: (progress: number, step?: string) => void
+    onProgress?: (progress: number, step?: string) => void,
+    jobId = `job_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
   ): string {
-    const jobId = `job_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
     let data: any = undefined;
     let progressCallback = onProgress;
 
@@ -70,6 +69,15 @@ export class JobQueue extends EventEmitter {
     this.processQueue();
 
     return jobId;
+  }
+
+  /**
+   * Waits until the queue has capacity for the job
+   */
+  async waitUntilRunning(jobId: string): Promise<void> {
+    while (this.jobs.get(jobId)?.status !== 'running') {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
 
   /**

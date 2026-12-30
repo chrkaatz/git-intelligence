@@ -36,7 +36,7 @@ export const defaultData: DatabaseSchema = {
   socialNetworkAnalysisCache: {},
   readinessDiagnosticsCache: {},
   ollamaSettings: defaultOllamaSettings,
-  schemaVersion: 7, // Current schema version
+  schemaVersion: 8, // Current schema version
 };
 
 let db: Database | null = null;
@@ -90,6 +90,7 @@ function migrate(data: DatabaseSchema): void {
     [5, migrateToSchemaV5],
     [6, migrateToSchemaV6],
     [7, migrateToSchemaV7],
+    [8, migrateToSchemaV8],
   ];
   for (const [version, migrateToVersion] of migrations) {
     if (!data.schemaVersion || data.schemaVersion < version) {
@@ -165,6 +166,17 @@ export function migrateToSchemaV6(data: DatabaseSchema): void {
 export function migrateToSchemaV7(data: DatabaseSchema): void {
   data.analysisCache = {};
   data.developerAnalyticsCache = {};
+}
+
+// Drop repository evolution results: the growth curve was the wrong way round, and they only
+// covered the last 12 months
+export function migrateToSchemaV8(data: DatabaseSchema): void {
+  data.repositoryEvolutionCache = {};
+  for (const [key, entry] of Object.entries(data.aiInsightsCache ?? {})) {
+    if (entry.analysisType === 'repository-evolution') {
+      delete data.aiInsightsCache?.[key];
+    }
+  }
 }
 
 // Reset database instance (useful for testing)

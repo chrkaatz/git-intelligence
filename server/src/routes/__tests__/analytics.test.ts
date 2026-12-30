@@ -11,6 +11,7 @@ import * as gitRepositoryEvolution from '../../git/repositoryEvolution';
 import * as gitBusFactor from '../../git/busFactor';
 import * as gitSocialNetwork from '../../git/socialNetwork';
 import * as gitReadinessDiagnostics from '../../git/readinessDiagnostics';
+import { getDateRange } from '../../git/dateRange';
 import { createTestDb } from '../../db/__tests__/helpers';
 import { getDb, resetDb } from '../../db/database';
 
@@ -182,6 +183,31 @@ describe('Analytics Routes', () => {
 
       expect(response.status).toBe(500);
       expect(response.body).toEqual({ error: 'Failed to analyze project' });
+    });
+  });
+
+  describe('date range', () => {
+    it('should apply it to the analysis', async () => {
+      const project = await projectsDb.addProject('Test Project');
+      const repo = await repositoriesDb.addRepository(project.id, '/path/to/repo', 'Test Repo');
+      mockGetStats.mockImplementation(async () => getDateRange() as any);
+      const url = `/stats?repoId=${repo.id}`;
+
+      const response = await request(app).get(`${url}&since=2024-01-01&until=2024-02-29`);
+      expect(response.body).toEqual({ since: '2024-01-01', until: '2024-02-29' });
+      expect((await request(app).get(url)).body).toEqual({});
+    });
+
+    it.each([
+      'since=yesterday',
+      'since=2024-02-30',
+      'until=0024-01-01',
+      'since=2024-01-01&since=2024-01-02',
+      'since=2024-02-01&until=2024-01-01',
+    ])('should refuse %s', async (query) => {
+      const response = await request(app).get(`/stats?repoId=1&${query}`);
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/since|until/);
     });
   });
 
@@ -568,7 +594,7 @@ describe('Analytics Routes', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockEvolution);
-      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith('/path/to/repo', true, undefined, 12);
+      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith('/path/to/repo', true, undefined);
     });
 
     it('should bypass cache when refresh=true', async () => {
@@ -591,12 +617,7 @@ describe('Analytics Routes', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockEvolution);
-      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith(
-        '/path/to/repo',
-        false,
-        undefined,
-        12
-      );
+      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith('/path/to/repo', false, undefined);
     });
 
     it('should return 400 when repoId is missing', async () => {
@@ -647,29 +668,7 @@ describe('Analytics Routes', () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockEvolution);
       expect(response.body.aiInsights).toBe('AI-generated insights for repository evolution');
-      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith('/path/to/repo', true, true, 12);
-    });
-
-    it('should pass through sinceMonths when provided', async () => {
-      const project = await projectsDb.addProject('Test Project');
-      const repo = await repositoriesDb.addRepository(project.id, '/path/to/repo', 'Test Repo');
-
-      const mockEvolution = {
-        commitFrequency: [],
-        releases: [],
-        growthCurve: [],
-        changeBursts: [],
-        churn: [],
-      };
-
-      mockGetRepositoryEvolution.mockResolvedValue(mockEvolution as any);
-
-      const response = await request(app).get(
-        `/repository-evolution?repoId=${repo.id}&sinceMonths=6`
-      );
-
-      expect(response.status).toBe(200);
-      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith('/path/to/repo', true, undefined, 6);
+      expect(mockGetRepositoryEvolution).toHaveBeenCalledWith('/path/to/repo', true, true);
     });
   });
 
@@ -693,7 +692,7 @@ describe('Analytics Routes', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockEvolution);
-      expect(mockGetCrossRepoRepositoryEvolution).toHaveBeenCalledWith(project.id, true, 12);
+      expect(mockGetCrossRepoRepositoryEvolution).toHaveBeenCalledWith(project.id, true);
     });
 
     it('should bypass cache when refresh=true', async () => {
@@ -715,7 +714,7 @@ describe('Analytics Routes', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockEvolution);
-      expect(mockGetCrossRepoRepositoryEvolution).toHaveBeenCalledWith(project.id, false, 12);
+      expect(mockGetCrossRepoRepositoryEvolution).toHaveBeenCalledWith(project.id, false);
     });
 
     it('should return 400 when projectId is missing', async () => {
@@ -738,27 +737,6 @@ describe('Analytics Routes', () => {
       expect(response.body).toEqual({
         error: 'Failed to get cross-repo repository evolution metrics',
       });
-    });
-
-    it('should pass sinceMonths to cross-repo evolution when provided', async () => {
-      const project = await projectsDb.addProject('Test Project');
-
-      const mockEvolution = {
-        commitFrequency: [],
-        releases: [],
-        growthCurve: [],
-        changeBursts: [],
-        churn: [],
-      };
-
-      mockGetCrossRepoRepositoryEvolution.mockResolvedValue(mockEvolution as any);
-
-      const response = await request(app).get(
-        `/cross-repo-repository-evolution?projectId=${project.id}&sinceMonths=24`
-      );
-
-      expect(response.status).toBe(200);
-      expect(mockGetCrossRepoRepositoryEvolution).toHaveBeenCalledWith(project.id, true, 24);
     });
   });
 

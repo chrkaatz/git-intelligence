@@ -297,6 +297,14 @@ docker compose -f docker-compose.yml -f docker-compose.ssh.yml -f docker-compose
    - Provide the absolute path to a local Git repository
    - The repository will be linked to your project
 
+### Selecting a Period
+
+Every analytics page has a "Period" filter, for example for the last 6 months or for your own dates. It stays selected on all pages, and "Analyze All" uses it too.
+
+- It counts the commits of that period, by the date they were committed. After a rebase, that is the date of the rebase.
+- Lines of code, file ages, new and inactive contributors and orphaned files still take older commits into account, as they would be wrong without them.
+- The number of files, branches, dependencies and large files are always the current ones.
+
 ### Combining the Identities of a Contributor
 
 People often commit with several names or email addresses. To count them as one contributor, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to the root of the repository, with the name and address to show first:
@@ -418,7 +426,7 @@ The app has no login and is made to run on your own computer:
 - `GET /social-network-analysis?repoId=<id>` - Social network analysis
 - Cross-repo variants available with `?projectId=<id>` parameter
 
-All analytics endpoints support `?refresh=true` to bypass cache.
+All analytics endpoints support `?refresh=true` to bypass cache, and `?since=2024-01-01&until=2024-12-31` (one or both, both days included) to only count the commits of a period.
 
 ### Settings (Ollama Integration)
 
@@ -469,7 +477,7 @@ Track how your repository grows and changes:
 - Growth curves
 - Change bursts (periods of intense activity)
 - Churn metrics
-- Default analysis window is the last 12 months for stability on very large repositories (set `sinceMonths=0` for full history via API)
+- Covers the whole history, or the period that you select
 
 ### Bus Factor & Ownership
 

@@ -8,6 +8,7 @@ import cacheRouter from './routes/cache.js';
 import settingsRouter from './routes/settings.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { localOnly } from './middleware/localOnly.js';
+import { resumeAnalyzeAllJobs } from './queue/analyzeAll.js';
 import { secureExistingUploads } from './git/uploadedRepository.js';
 
 const app = express();
@@ -45,4 +46,7 @@ secureExistingUploads();
 
 app.listen(port, bindAddress, () => {
   console.log(`Server running at http://localhost:${port}`);
+  resumeAnalyzeAllJobs().catch((error) => {
+    console.error('Failed to resume the analysis jobs:', error);
+  });
 });

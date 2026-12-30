@@ -1,5 +1,6 @@
 import type { SimpleGit } from 'simple-git';
 import { createGit } from './client.js';
+import { getDateRangeArgs } from './dateRange.js';
 import {
   getRepositories,
   getCachedTechnicalDebtIndicators,
@@ -135,6 +136,7 @@ async function detectCommentedOutCode(
     const logRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '-100', // Limit to last 100 commits
       '--pretty=format:%H|%ad|%s',
       '--date=iso',
@@ -247,6 +249,7 @@ async function detectHugeCommits(repoPath: string, git: SimpleGit): Promise<Huge
     const logRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
       '--numstat',
@@ -351,6 +354,7 @@ async function detectWipCommits(repoPath: string, git: SimpleGit): Promise<WipCo
     const logRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
     ]);
@@ -400,6 +404,7 @@ async function detectQuickFixCommits(repoPath: string, git: SimpleGit): Promise<
     const logRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--pretty=format:%H|%ad|%aN|%aE|%s',
       '--date=iso',
     ]);
@@ -898,7 +903,14 @@ async function analyzeDependencyDrift(
             }
 
             // Analyze dependency changes in commits
-            const changesRaw = await git.raw(['log', '--format=%H|%ad', '--date=iso', '--', file]);
+            const changesRaw = await git.raw([
+              'log',
+              ...getDateRangeArgs(),
+              '--format=%H|%ad',
+              '--date=iso',
+              '--',
+              file,
+            ]);
 
             const changeLines = changesRaw.split('\n').filter((l) => l.trim());
             for (const changeLine of changeLines) {

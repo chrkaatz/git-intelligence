@@ -1,4 +1,5 @@
 import { createGit } from './client.js';
+import { analyzeWithEarlierCommits, getDateRangeArgs, startHistoryAtRange } from './dateRange.js';
 import {
   getRepositories,
   getCachedRepositoryEvolution,
@@ -22,23 +23,15 @@ import type {
 export async function getRepositoryEvolution(
   repoPath: string,
   useCache: boolean = true,
-  includeAIInsights?: boolean,
-  sinceMonths: number = 12
+  includeAIInsights?: boolean
 ): Promise<RepositoryEvolution> {
-  const normalizedSinceMonths = Number.isFinite(sinceMonths)
-    ? Math.max(0, Math.floor(sinceMonths))
-    : 12;
-  const useTimeWindow = normalizedSinceMonths > 0;
-  const sinceArg = useTimeWindow ? `--since=${normalizedSinceMonths} months ago` : null;
-  const allowCache = useCache && normalizedSinceMonths === 12;
-
   // If recalculating (useCache=false), clear AI insights cache for this analysis type
-  if (!allowCache) {
+  if (!useCache) {
     await clearCachedAIInsights(repoPath, 'repository-evolution');
   }
 
   // Check cache first
-  if (allowCache) {
+  if (useCache) {
     const cached = await getCachedRepositoryEvolution(repoPath); // Uses default 30-day TTL as fallback
     if (cached) {
       // If AI insights are requested, check cache first, then generate if needed
@@ -74,11 +67,16 @@ export async function getRepositoryEvolution(
     }
 
     // Get all commits with dates and numstat
-    const numstatArgs = ['log', '--all', '--numstat', '--pretty=format:%H|%ad|%s', '--date=iso'];
-    if (sinceArg) {
-      numstatArgs.push(sinceArg);
-    }
-    const numstatRaw = await git.raw(numstatArgs);
+    // Oldest first, as the lines of code add up
+    const numstatRaw = await git.raw([
+      'log',
+      '--all',
+      '--reverse',
+      ...getDateRangeArgs(),
+      '--numstat',
+      '--pretty=format:%H|%ad|%s',
+      '--date=iso',
+    ]);
 
     // Get tags/releases
     // First get all tags
@@ -95,7 +93,7 @@ export async function getRepositoryEvolution(
         '--decorate-refs=refs/tags/*',
         '--pretty=format:%H%x00%ad%x00%D%x00%s',
         '--date=iso',
-        ...(sinceArg ? [sinceArg] : []),
+        ...getDateRangeArgs(),
       ]);
       const taggedCommits = new Map<string, Omit<ReleaseInfo, 'tag'>>();
       for (const line of taggedCommitsRaw.split('\n')) {
@@ -116,7 +114,7 @@ export async function getRepositoryEvolution(
 
     // Parse commits and calculate metrics
     const commitFrequencyMap = new Map<string, number>();
-    const growthCurveMap = new Map<string, { loc: number; files: Set<string> }>();
+    const growthCurveMap = new Map<string, { loc: number; files: number }>();
     const churnMetricsMap = new Map<string, { additions: number; deletions: number }>();
     const changeBursts: ChangeBurst[] = [];
     const releases: ReleaseInfo[] = tags; // Tags are already parsed above
@@ -126,10 +124,38 @@ export async function getRepositoryEvolution(
     const lines = numstatRaw.split('\n');
     let currentDate = '';
     let currentCommitHash = '';
-    let currentCommitMessage = '';
     let currentCommitAdditions = 0;
     let currentCommitDeletions = 0;
     let currentCommitFiles = new Set<string>();
+
+    const finishCommit = () => {
+      if (!currentDate || !currentCommitHash) return;
+      const dateKey = currentDate.split('T')[0];
+
+      commitFrequencyMap.set(dateKey, (commitFrequencyMap.get(dateKey) || 0) + 1);
+
+      for (const file of currentCommitFiles) allFiles.add(file);
+      growthCurveMap.set(dateKey, { loc: currentLoc, files: allFiles.size });
+
+      const churn = churnMetricsMap.get(dateKey) ?? { additions: 0, deletions: 0 };
+      churn.additions += currentCommitAdditions;
+      churn.deletions += currentCommitDeletions;
+      churnMetricsMap.set(dateKey, churn);
+
+      // Detect change bursts (commits with significant changes)
+      const totalChange = currentCommitAdditions + currentCommitDeletions;
+      const netChange = currentCommitAdditions - currentCommitDeletions;
+      if (totalChange > 100) {
+        changeBursts.push({
+          date: currentDate,
+          commits: 1,
+          linesAdded: currentCommitAdditions,
+          linesRemoved: currentCommitDeletions,
+          netChange,
+          isRefactor: Math.abs(netChange) < totalChange * 0.1, // Less than 10% net change
+        });
+      }
+    };
 
     // Parse commits
     for (let i = 0; i < lines.length; i++) {
@@ -139,53 +165,11 @@ export async function getRepositoryEvolution(
       // Check if this is a commit header line (hash|date|message)
       const commitMatch = line.match(/^([a-f0-9]{40})\|(.+?)\|(.+)$/);
       if (commitMatch) {
-        // Process previous commit if exists
-        if (currentDate && currentCommitHash) {
-          const dateKey = currentDate.split('T')[0];
-
-          // Update commit frequency
-          commitFrequencyMap.set(dateKey, (commitFrequencyMap.get(dateKey) || 0) + 1);
-
-          // Update growth curve
-          if (!growthCurveMap.has(dateKey)) {
-            growthCurveMap.set(dateKey, { loc: currentLoc, files: new Set(allFiles) });
-          }
-          const growth = growthCurveMap.get(dateKey)!;
-          growth.loc = currentLoc;
-          currentCommitFiles.forEach((f) => {
-            allFiles.add(f);
-            growth.files.add(f);
-          });
-
-          // Update churn metrics
-          if (!churnMetricsMap.has(dateKey)) {
-            churnMetricsMap.set(dateKey, { additions: 0, deletions: 0 });
-          }
-          const churn = churnMetricsMap.get(dateKey)!;
-          churn.additions += currentCommitAdditions;
-          churn.deletions += currentCommitDeletions;
-
-          // Detect change bursts (commits with significant changes)
-          const totalChange = currentCommitAdditions + currentCommitDeletions;
-          const netChange = currentCommitAdditions - currentCommitDeletions;
-          if (totalChange > 100) {
-            // Threshold for burst
-            const isRefactor = Math.abs(netChange) < totalChange * 0.1; // Less than 10% net change
-            changeBursts.push({
-              date: currentDate,
-              commits: 1,
-              linesAdded: currentCommitAdditions,
-              linesRemoved: currentCommitDeletions,
-              netChange,
-              isRefactor,
-            });
-          }
-        }
+        finishCommit();
 
         // Start new commit
         currentCommitHash = commitMatch[1];
         const dateStr = commitMatch[2];
-        currentCommitMessage = commitMatch[3];
         currentCommitAdditions = 0;
         currentCommitDeletions = 0;
         currentCommitFiles = new Set<string>();
@@ -221,28 +205,7 @@ export async function getRepositoryEvolution(
       }
     }
 
-    // Process last commit
-    if (currentDate && currentCommitHash) {
-      const dateKey = currentDate.split('T')[0];
-      commitFrequencyMap.set(dateKey, (commitFrequencyMap.get(dateKey) || 0) + 1);
-
-      if (!growthCurveMap.has(dateKey)) {
-        growthCurveMap.set(dateKey, { loc: currentLoc, files: new Set(allFiles) });
-      }
-      const growth = growthCurveMap.get(dateKey)!;
-      growth.loc = currentLoc;
-      currentCommitFiles.forEach((f) => {
-        allFiles.add(f);
-        growth.files.add(f);
-      });
-
-      if (!churnMetricsMap.has(dateKey)) {
-        churnMetricsMap.set(dateKey, { additions: 0, deletions: 0 });
-      }
-      const churn = churnMetricsMap.get(dateKey)!;
-      churn.additions += currentCommitAdditions;
-      churn.deletions += currentCommitDeletions;
-    }
+    finishCommit();
 
     // Convert maps to arrays and sort
     const commitFrequency: CommitFrequency[] = Array.from(commitFrequencyMap.entries())
@@ -250,7 +213,7 @@ export async function getRepositoryEvolution(
       .sort((a, b) => a.date.localeCompare(b.date));
 
     const growthCurve: GrowthCurve[] = Array.from(growthCurveMap.entries())
-      .map(([date, data]) => ({ date, loc: Math.max(0, data.loc), files: data.files.size }))
+      .map(([date, data]) => ({ date, loc: Math.max(0, data.loc), files: data.files }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
     const churnMetrics: ChurnMetrics[] = Array.from(churnMetricsMap.entries())
@@ -278,10 +241,17 @@ export async function getRepositoryEvolution(
         : 0;
     const refactorCount = changeBursts.filter((b) => b.isRefactor).length;
 
+    // The growth needs all commits up to the end of the date range
+    const withEarlierCommits = await analyzeWithEarlierCommits(() =>
+      getRepositoryEvolution(repoPath, useCache)
+    );
+
     const result: RepositoryEvolution = {
       commitFrequency,
       releases: releases.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
-      growthCurve,
+      growthCurve: withEarlierCommits
+        ? startHistoryAtRange(withEarlierCommits.growthCurve)
+        : growthCurve,
       changeBursts: changeBursts.sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
       ),
@@ -291,7 +261,6 @@ export async function getRepositoryEvolution(
       averageCommitsPerDay,
       averageChurnRatio,
       refactorCount,
-      analysisWindowMonths: normalizedSinceMonths,
     };
 
     // Generate AI insights if requested
@@ -318,7 +287,7 @@ export async function getRepositoryEvolution(
     }
 
     // Cache the result (without AI insights to avoid caching them)
-    if (allowCache) {
+    if (useCache) {
       const resultToCache = { ...result };
       delete resultToCache.aiInsights;
       await setCachedRepositoryEvolution(repoPath, resultToCache);
@@ -333,8 +302,7 @@ export async function getRepositoryEvolution(
 
 export async function getCrossRepoRepositoryEvolution(
   projectId: string,
-  useCache: boolean = true,
-  sinceMonths: number = 12
+  useCache: boolean = true
 ): Promise<CrossRepoRepositoryEvolution> {
   console.log(`Calculating cross-repo repository evolution for project ${projectId}`);
 
@@ -354,7 +322,7 @@ export async function getCrossRepoRepositoryEvolution(
   const repoEvolutions = await Promise.all(
     repositories.map(async (repo) => {
       try {
-        const evolution = await getRepositoryEvolution(repo.path, useCache, undefined, sinceMonths);
+        const evolution = await getRepositoryEvolution(repo.path, useCache);
         return {
           repoName: repo.name,
           repoPath: repo.path,

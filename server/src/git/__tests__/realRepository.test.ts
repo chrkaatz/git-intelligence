@@ -5,6 +5,8 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDeveloperAnalytics } from '../developerAnalytics';
 import { getBusFactorAndOwnership } from '../busFactor';
+import { getCodebaseHealth } from '../codebaseHealth';
+import { runWithDateRange } from '../dateRange';
 import { getReadinessDiagnostics } from '../readinessDiagnostics';
 import { getRepositoryEvolution } from '../repositoryEvolution';
 import { getRiskAnalytics } from '../riskAnalytics';
@@ -84,6 +86,113 @@ describe('analysis of a real repository', () => {
     });
   });
 
+  it('should show the growth from the oldest to the newest commit', async () => {
+    commit(10, 'first', '2024-01-01T12:00:00+0000');
+    commit(200, 'second', '2024-01-02T12:00:00+0000');
+
+    const { growthCurve, changeBursts } = await getRepositoryEvolution(repo, false);
+
+    expect(growthCurve).toEqual([
+      { date: '2024-01-01', loc: 10, files: 1 },
+      { date: '2024-01-02', loc: 200, files: 1 },
+    ]);
+    expect(changeBursts.map((burst) => burst.linesAdded)).toEqual([190]);
+  });
+
+  describe('in a date range', () => {
+    const may = { since: '2024-05-01', until: '2024-05-31' };
+    const commitAs = (name: string, lines: number, date: string, file = 'file.txt') => {
+      fs.writeFileSync(path.join(repo, file), 'line\n'.repeat(lines));
+      git(['add', '.']);
+      git(['commit', '-q', '-m', 'wip', `--author=${name} <${name}@example.com>`], date);
+    };
+    const inMay = <T>(analyze: (repo: string, useCache: boolean) => Promise<T>) =>
+      runWithDateRange(may, () => analyze(repo, false));
+
+    beforeEach(() => {
+      // The server's timezone decides where a day starts
+      const at = (date: string) => new Date(date).toISOString();
+      commitAs('ada', 5, at('2020-01-01T12:00:00'), 'old.txt');
+      commitAs('ada', 10, at('2024-04-30T23:59:58'));
+      commitAs('ada', 20, at('2024-05-01T00:00:01'));
+      commitAs('bob', 30, at('2024-05-31T23:59:58'));
+      commitAs('eve', 40, at('2024-06-01T00:00:01'));
+    });
+
+    it('should only count the commits of the range', async () => {
+      const stats = await inMay(getStats);
+      expect(stats.summary.totalCommits).toBe(2);
+      expect(stats.authors.map((author) => author.name).sort()).toEqual(['ada', 'bob']);
+
+      const developers = await inMay(getDeveloperAnalytics);
+      expect(developers.authors.map((author) => author.linesAdded)).toEqual([10, 10]);
+
+      const evolution = await inMay(getRepositoryEvolution);
+      expect(evolution.totalCommits).toBe(2);
+
+      const health = await inMay(getCodebaseHealth);
+      expect(health.hotspots.files).toMatchObject([{ file: 'file.txt', commits: 2 }]);
+
+      const social = await inMay(getSocialNetworkAnalysis);
+      expect(social.collaborationGraph.nodes.map((node) => node.author).sort()).toEqual([
+        'ada',
+        'bob',
+      ]);
+
+      const debt = await inMay(getTechnicalDebtIndicators);
+      expect(debt.wipCommits).toHaveLength(2);
+
+      const readiness = await inMay(getReadinessDiagnostics);
+      expect(readiness.contributorsAllTime).toHaveLength(2);
+      expect(readiness.topChurnFiles).toMatchObject([{ path: 'file.txt', touches: 2 }]);
+      expect(readiness.windows.churnSince).toBe('2024-05-01 to 2024-05-31');
+    });
+
+    it('should use the earlier commits for ages, totals and new contributors', async () => {
+      const { locHistory } = await inMay(getStats);
+      expect(locHistory.map(({ loc }) => loc)).toEqual(expect.arrayContaining([35]));
+      expect(locHistory.every(({ loc }) => loc >= 15 && loc <= 35)).toBe(true);
+
+      const { growthCurve } = await inMay(getRepositoryEvolution);
+      expect(growthCurve.at(-1)?.loc).toBe(35);
+
+      const { longitudinalPatterns } = await inMay(getDeveloperAnalytics);
+      expect(longitudinalPatterns?.onboardingCurve.flatMap((month) => month.authorNames)).toEqual([
+        'bob',
+      ]);
+
+      const { stability } = await inMay(getCodebaseHealth);
+      expect(stability.files).toMatchObject([{ file: 'file.txt', ageDays: 31 }]);
+
+      const { orphanedCode } = await inMay(getSocialNetworkAnalysis);
+      expect(orphanedCode.map(({ file }) => file)).toEqual(['old.txt']);
+    });
+
+    it('should work without any commits in the range', async () => {
+      const analyses = [
+        getStats,
+        getDeveloperAnalytics,
+        getRepositoryEvolution,
+        getCodebaseHealth,
+        getBusFactorAndOwnership,
+        getSocialNetworkAnalysis,
+        getRiskAnalytics,
+        getTechnicalDebtIndicators,
+        getReadinessDiagnostics,
+      ] as ((repo: string, useCache: boolean) => Promise<unknown>)[];
+      const range = { since: '2022-01-01', until: '2022-12-31' };
+      const results = await runWithDateRange(range, () =>
+        Promise.all(analyses.map((analyze) => analyze(repo, false)))
+      );
+      // JSON turns NaN and Infinity into null
+      expect(JSON.stringify(results)).not.toContain('null');
+      expect(results[0]).toMatchObject({
+        summary: { totalCommits: 0 },
+        locHistory: [{ date: '2022-01-01', loc: 5 }],
+      });
+    });
+  });
+
   describe('with a .mailmap', () => {
     const commitAs = (name: string, email: string, lines: number) => {
       fs.writeFileSync(path.join(repo, 'file.txt'), 'line\n'.repeat(lines));
@@ -159,7 +268,7 @@ describe('analysis of a real repository', () => {
     git(['tag', '-a', 'v2.0.0', '-m', 'Tag message'], '2024-03-01T12:00:00+0000');
     commit(3, 'Not released', '2024-04-01T12:00:00+0000');
 
-    const { releases } = await getRepositoryEvolution(repo, false, undefined, 0);
+    const { releases } = await getRepositoryEvolution(repo, false);
 
     const one = { date: '2024-01-01T12:00:00.000Z', commitHash: first, message: 'Release | one' };
     const two = { date: '2024-02-01T12:00:00.000Z', commitHash: second, message: 'Release two' };
@@ -179,7 +288,9 @@ describe('analysis of a real repository', () => {
     commit(2, 'recent', new Date().toISOString());
     git(['tag', 'v2.0.0']);
 
-    const { releases } = await getRepositoryEvolution(repo, false, undefined, 6);
+    const { releases } = await runWithDateRange({ since: '2021-01-01' }, () =>
+      getRepositoryEvolution(repo, false)
+    );
 
     expect(releases.map((release) => release.tag)).toEqual(['v2.0.0']);
   });
@@ -187,7 +298,7 @@ describe('analysis of a real repository', () => {
   it('should have no releases when there are no tags', async () => {
     commit(1, 'only');
 
-    const { releases } = await getRepositoryEvolution(repo, false, undefined, 0);
+    const { releases } = await getRepositoryEvolution(repo, false);
 
     expect(releases).toEqual([]);
   });

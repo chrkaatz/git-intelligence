@@ -1,4 +1,5 @@
 import { createGit } from './client.js';
+import { analyzeWithEarlierCommits, getDateRange, getDateRangeArgs } from './dateRange.js';
 import {
   getRepositories,
   getCachedDeveloperAnalytics,
@@ -70,7 +71,7 @@ export async function getDeveloperAnalytics(
     }
 
     // Get all commits with basic info for total count
-    const log = await git.log(['--all', '--date=iso']);
+    const log = await git.log(['--all', ...getDateRangeArgs(), '--date=iso']);
     const totalCommits = log.total;
 
     // Get numstat data with commit info including commit message
@@ -79,6 +80,7 @@ export async function getDeveloperAnalytics(
     const numstatRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aN|%aE|%ad|%G?|%s',
       '--date=iso',
@@ -311,6 +313,17 @@ export async function getDeveloperAnalytics(
 
     // Calculate longitudinal patterns (use merged authors)
     const longitudinalPatterns = calculateLongitudinalPatterns(mergedAuthors, allCommits);
+
+    // In a date range, everyone would look new at its start, and those who left would be missing
+    const withEarlierCommits = await analyzeWithEarlierCommits(() =>
+      getDeveloperAnalytics(repoPath, useCache)
+    );
+    if (withEarlierCommits) {
+      const firstMonth = getDateRange().since!.slice(0, 7);
+      const { onboardingCurve, dormancyDetection } = withEarlierCommits.longitudinalPatterns!;
+      longitudinalPatterns.onboardingCurve = onboardingCurve.filter((m) => m.date >= firstMonth);
+      longitudinalPatterns.dormancyDetection = dormancyDetection;
+    }
 
     const result: DeveloperAnalytics = {
       authors: authorList,

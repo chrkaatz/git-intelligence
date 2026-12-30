@@ -10,9 +10,11 @@
 - **Large-Repo Codebase Health Stability**
   - Added guardrails to change-coupling analysis to cap pair generation for very large commit/file sets.
   - Analyze-all now reports clearer timeout/resource-limit failure reasons instead of generic step errors.
-- **Repository Evolution Time Window**
-  - Added `sinceMonths` support to repository evolution endpoints.
-  - Default evolution analysis now uses the last 12 months to reduce memory pressure; `sinceMonths=0` enables full history.
+- **Date Range Filter**
+  - Every analytics page can be limited to a period, like the last 6 months or your own dates. The endpoints take `since` and `until`.
+  - Repository evolution shows the whole history by default instead of the last 12 months. It no longer keeps a copy of the file list for every day, which was the reason for the limit.
+- **"Analyze All" Survives Restarts**
+  - Jobs that are not finished continue after a restart of the server, and the page keeps showing their progress. A job that stops the server three times is given up.
 - **`.mailmap` Support**
   - All analyses combine the names and email addresses of a contributor as described in the repository's `.mailmap`. Before, only the dashboard did.
 - **Configurable Ports**
@@ -20,6 +22,9 @@
 
 ### 🐛 Fixes
 
+- The growth curve of repository evolution was the wrong way round, so that a growing repository seemed to shrink. Its results are recalculated once after the update (schema version 8).
+- The very first AI insight was not cached.
+- Leaving the technical debt page during an analysis no longer leaves its notification behind.
 - Uploads larger than 1 MB no longer fail in Docker (the Nginx limit now matches the server's 100 MB limit).
 - Removing an uploaded repository now also deletes its files when `UPLOAD_DIR` is set, as it is in Docker.
 - Files without an extension are now counted as `no-extension` instead of by their path.

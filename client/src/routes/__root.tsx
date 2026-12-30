@@ -1,4 +1,5 @@
-import { createRootRoute, Outlet } from '@tanstack/react-router';
+import { createRootRoute } from '@tanstack/react-router';
+import { AnalysisPage } from '../components/AnalysisPage';
 import Layout from '../components/Layout';
 import { AppProvider } from '../context/AppContext';
 import { NotificationProvider } from '../context/NotificationContext';
@@ -11,7 +12,7 @@ export const Route = createRootRoute({
       <AppProvider>
         <OllamaProvider>
           <Layout sidebar={<ProjectsSidebar />}>
-            <Outlet />
+            <AnalysisPage />
           </Layout>
         </OllamaProvider>
       </AppProvider>

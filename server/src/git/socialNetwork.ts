@@ -1,4 +1,5 @@
 import { createGit } from './client.js';
+import { analyzeWithEarlierCommits, getAnalysisDate, getDateRangeArgs } from './dateRange.js';
 import {
   getRepositories,
   getCachedSocialNetworkAnalysis,
@@ -72,6 +73,7 @@ export async function getSocialNetworkAnalysis(
     const numstatRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aN|%aE|%ad',
       '--date=iso',
@@ -306,7 +308,7 @@ export async function getSocialNetworkAnalysis(
 
     // Identify knowledge silos (files touched by 1-2 people)
     const knowledgeSilos: KnowledgeSilo[] = [];
-    const now = new Date();
+    const now = getAnalysisDate();
 
     for (const [file, authors] of fileAuthors.entries()) {
       if (authors.size <= 2) {
@@ -349,6 +351,10 @@ export async function getSocialNetworkAnalysis(
 
     // Identify orphaned code (files not touched in years)
     const orphanedCode: OrphanedCode[] = [];
+    // In a date range, no file would be older than its start
+    const withEarlierCommits = await analyzeWithEarlierCommits(() =>
+      getSocialNetworkAnalysis(repoPath, useCache)
+    );
     const orphanThresholdDays = 365 * 2; // 2 years
 
     for (const [file, lastCommit] of fileLastCommit.entries()) {
@@ -430,7 +436,7 @@ export async function getSocialNetworkAnalysis(
         clusters,
       },
       knowledgeSilos: knowledgeSilos.slice(0, 100), // Limit to top 100
-      orphanedCode: orphanedCode.slice(0, 100), // Limit to top 100
+      orphanedCode: withEarlierCommits?.orphanedCode ?? orphanedCode.slice(0, 100), // Limit to top 100
     };
 
     // Generate AI insights if requested
@@ -510,6 +516,7 @@ export async function getCrossRepoSocialNetworkAnalysis(
       const numstatRaw = await git.raw([
         'log',
         '--all',
+        ...getDateRangeArgs(),
         '--numstat',
         '--pretty=format:%H|%aN|%aE|%ad',
         '--date=iso',

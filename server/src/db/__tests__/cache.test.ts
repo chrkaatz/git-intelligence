@@ -1,8 +1,11 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { runWithDateRange } from '../../git/dateRange';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  getCachedAIInsights,
+  setCachedAIInsights,
   getCachedStats,
   setCachedStats,
   clearCache,
@@ -51,6 +54,45 @@ describe('cache', () => {
     mockGetDb.mockResolvedValue(testDb as any);
     // Default mock: return a stable commit hash
     mockGetLatestCommitHash.mockResolvedValue('abc123def456');
+  });
+
+  it('should cache the first value in a cache that does not exist yet', async () => {
+    (await getDb()).update((draft) => {
+      delete draft.aiInsightsCache;
+    });
+    await setCachedAIInsights('/repo', 'risk-analytics', 'insights');
+    expect(await getCachedAIInsights('/repo', 'risk-analytics')).toBe('insights');
+  });
+
+  describe('date range', () => {
+    const range = { since: '2024-01-01' };
+
+    it('should cache the results of each range on their own', async () => {
+      await setCachedStats('/repo', { commits: 10 });
+      await runWithDateRange(range, () => setCachedStats('/repo', { commits: 1 }));
+
+      expect(await getCachedStats('/repo')).toEqual({ commits: 10 });
+      expect(await runWithDateRange(range, () => getCachedStats('/repo'))).toEqual({ commits: 1 });
+      const other = { since: '2024-01-02' };
+      expect(await runWithDateRange(other, () => getCachedStats('/repo'))).toBeNull();
+
+      await clearCache('/repo');
+      expect(await runWithDateRange(range, () => getCachedStats('/repo'))).toBeNull();
+    });
+
+    it('should drop results of old ranges, but not those without a range', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        await setCachedStats('/repo', { commits: 10 });
+        await runWithDateRange(range, () => setCachedStats('/repo', { commits: 1 }));
+        vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+        await runWithDateRange({ since: '2024-01-02' }, () => setCachedStats('/repo', {}));
+      } finally {
+        vi.useRealTimers();
+      }
+      const { analysisCache } = (await getDb()).data;
+      expect(Object.keys(analysisCache)).toEqual(['/repo', '/repo|2024-01-02..']);
+    });
   });
 
   describe('.mailmap', () => {

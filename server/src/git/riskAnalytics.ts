@@ -1,4 +1,5 @@
 import { createGit } from './client.js';
+import { getAnalysisDate, getDateRange, getDateRangeArgs } from './dateRange.js';
 import {
   getRepositories,
   getCachedRiskAnalytics,
@@ -78,6 +79,7 @@ export async function getRiskAnalytics(
     const numstatRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs(),
       '--numstat',
       '--pretty=format:%H|%aE|%ad',
       '--date=iso',
@@ -294,10 +296,12 @@ export async function getRiskAnalytics(
     // For now, we'll use a simplified approach based on commit frequency over time
     const riskyFileTrends: RiskyFileTrend[] = [];
 
-    // Get commit history for trend analysis (oldest first)
+    // Get commit history for trend analysis (oldest first). The trend always covers 6 months,
+    // so it ignores where the date range starts.
     const trendNumstatRaw = await git.raw([
       'log',
       '--all',
+      ...getDateRangeArgs({ until: getDateRange().until }),
       '--numstat',
       '--pretty=format:%H|%ad',
       '--date=iso',
@@ -352,7 +356,7 @@ export async function getRiskAnalytics(
 
     // Calculate risk at different time points (last 6 months)
     const timeWindows: Date[] = [];
-    const now = new Date();
+    const now = getAnalysisDate();
     for (let i = 6; i >= 0; i--) {
       const date = new Date(now);
       date.setMonth(date.getMonth() - i);

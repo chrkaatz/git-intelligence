@@ -1,4 +1,5 @@
 import { createGit } from './client.js';
+import { getAnalysisDate, getDateRange, getDateRangeArgs } from './dateRange.js';
 import {
   getRepositories,
   getCachedAIInsights,
@@ -106,18 +107,25 @@ export async function getReadinessDiagnostics(
     throw new Error('Not a git repository');
   }
 
+  const range = getDateRange();
+  const hasRange = Boolean(range.since || range.until);
+  const recentArgs = hasRange ? getDateRangeArgs() : ['--since', '1 year ago'];
+  const recentLabel = hasRange
+    ? `${range.since ?? 'start'} to ${range.until ?? 'today'}`
+    : '1 year ago';
+
   const churnRaw = await git.raw([
     'log',
     '--no-merges',
     '--format=format:',
     '--name-only',
-    '--since',
-    '1 year ago',
+    ...recentArgs,
   ]);
 
   const bugRaw = await git.raw([
     'log',
     '--no-merges',
+    ...getDateRangeArgs(),
     '-i',
     '-E',
     '--grep',
@@ -129,6 +137,7 @@ export async function getReadinessDiagnostics(
   const contributorsAndMonthsRaw = await git.raw([
     'log',
     '--no-merges',
+    ...getDateRangeArgs(),
     '--pretty=format:%ad|%aN',
     '--date=iso',
   ]);
@@ -136,8 +145,7 @@ export async function getReadinessDiagnostics(
   const fireRaw = await git.raw([
     'log',
     '--no-merges',
-    '--since',
-    '1 year ago',
+    ...recentArgs,
     '--pretty=format:%H|%ad|%s',
     '--date=iso',
   ]);
@@ -153,7 +161,7 @@ export async function getReadinessDiagnostics(
   const allCounts = new Map<string, number>();
   const recentCounts = new Map<string, number>();
   const monthCounts = new Map<string, number>();
-  const recentThreshold = Date.now() - SIX_MONTHS_MS;
+  const recentThreshold = getAnalysisDate().getTime() - SIX_MONTHS_MS;
 
   for (const line of contributorsAndMonthsRaw.split('\n')) {
     const trimmed = line.trim();
@@ -220,9 +228,9 @@ export async function getReadinessDiagnostics(
   const result: ReadinessDiagnostics = {
     generatedAt: new Date().toISOString(),
     windows: {
-      churnSince: '1 year ago',
-      firefightingSince: '1 year ago',
-      recentContributorsSince: '6 months ago',
+      churnSince: recentLabel,
+      firefightingSince: recentLabel,
+      recentContributorsSince: range.until ? `6 months until ${range.until}` : '6 months ago',
     },
     topChurnFiles,
     bugFixTouchFiles,

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getDateRangeParams } from './dateRange';
 
 export interface AuthorStats {
   name: string;
@@ -124,8 +125,14 @@ export interface Repository {
   updatedAt?: string;
 }
 
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001',
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const api = axios.create({ baseURL });
+
+// For everything that is analyzed: adds the selected date range
+const analysisApi = axios.create({ baseURL });
+analysisApi.interceptors.request.use((config) => {
+  config.params = { ...config.params, ...getDateRangeParams() };
+  return config;
 });
 
 // Projects API
@@ -242,7 +249,7 @@ export const uploadRepository = async (
 };
 
 export const getStats = async (repoId: string, refresh?: boolean): Promise<GitStats> => {
-  const response = await api.get('/stats', {
+  const response = await analysisApi.get('/stats', {
     params: { repoId, refresh: refresh ? 'true' : undefined },
   });
   return response.data;
@@ -253,7 +260,7 @@ export const getDeveloperAnalytics = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<DeveloperAnalytics> => {
-  const response = await api.get('/developer-analytics', {
+  const response = await analysisApi.get('/developer-analytics', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
@@ -268,7 +275,7 @@ export const getCrossRepoDeveloperAnalytics = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<CrossRepoDeveloperAnalytics> => {
-  const response = await api.get('/cross-repo-developer-analytics', {
+  const response = await analysisApi.get('/cross-repo-developer-analytics', {
     params: {
       projectId,
       refresh: refresh ? 'true' : undefined,
@@ -379,7 +386,7 @@ export const getCodebaseHealth = async (
   refresh: boolean = false,
   includeAIInsights?: boolean
 ): Promise<CodebaseHealth> => {
-  const response = await api.get('/codebase-health', {
+  const response = await analysisApi.get('/codebase-health', {
     params: {
       repoId,
       refresh: refresh ? 'true' : 'false',
@@ -413,7 +420,7 @@ export const getCrossRepoCodebaseHealth = async (
   projectId: string,
   refresh: boolean = false
 ): Promise<CrossRepoCodebaseHealth> => {
-  const response = await api.get('/cross-repo-codebase-health', {
+  const response = await analysisApi.get('/cross-repo-codebase-health', {
     params: { projectId, refresh: refresh ? 'true' : 'false' },
   });
   return response.data;
@@ -466,7 +473,6 @@ export interface RepositoryEvolution {
   averageCommitsPerDay: number;
   averageChurnRatio: number;
   refactorCount: number;
-  analysisWindowMonths?: number;
   aiInsights?: string;
 }
 
@@ -539,15 +545,13 @@ export interface CrossRepoReadinessDiagnostics {
 export const getRepositoryEvolution = async (
   repoId: string,
   refresh?: boolean,
-  includeAIInsights?: boolean,
-  sinceMonths?: number
+  includeAIInsights?: boolean
 ): Promise<RepositoryEvolution> => {
-  const response = await api.get('/repository-evolution', {
+  const response = await analysisApi.get('/repository-evolution', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
       ai: includeAIInsights ? 'true' : undefined,
-      sinceMonths: sinceMonths !== undefined ? String(sinceMonths) : undefined,
     },
   });
   return response.data;
@@ -555,14 +559,12 @@ export const getRepositoryEvolution = async (
 
 export const getCrossRepoRepositoryEvolution = async (
   projectId: string,
-  refresh?: boolean,
-  sinceMonths?: number
+  refresh?: boolean
 ): Promise<CrossRepoRepositoryEvolution> => {
-  const response = await api.get('/cross-repo-repository-evolution', {
+  const response = await analysisApi.get('/cross-repo-repository-evolution', {
     params: {
       projectId,
       refresh: refresh ? 'true' : undefined,
-      sinceMonths: sinceMonths !== undefined ? String(sinceMonths) : undefined,
     },
   });
   return response.data;
@@ -573,7 +575,7 @@ export const getReadinessDiagnostics = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<ReadinessDiagnostics> => {
-  const response = await api.get('/readiness-diagnostics', {
+  const response = await analysisApi.get('/readiness-diagnostics', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
@@ -588,7 +590,7 @@ export const getCrossRepoReadinessDiagnostics = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<CrossRepoReadinessDiagnostics> => {
-  const response = await api.get('/cross-repo-readiness-diagnostics', {
+  const response = await analysisApi.get('/cross-repo-readiness-diagnostics', {
     params: {
       projectId,
       refresh: refresh ? 'true' : undefined,
@@ -703,7 +705,7 @@ export const getBusFactorAndOwnership = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<BusFactorAndOwnership> => {
-  const response = await api.get('/bus-factor-and-ownership', {
+  const response = await analysisApi.get('/bus-factor-and-ownership', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
@@ -717,7 +719,7 @@ export const getCrossRepoBusFactorAndOwnership = async (
   projectId: string,
   refresh?: boolean
 ): Promise<CrossRepoBusFactorAndOwnership> => {
-  const response = await api.get('/cross-repo-bus-factor-and-ownership', {
+  const response = await analysisApi.get('/cross-repo-bus-factor-and-ownership', {
     params: { projectId, refresh: refresh ? 'true' : undefined },
   });
   return response.data;
@@ -817,7 +819,7 @@ export const getSocialNetworkAnalysis = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<SocialNetworkAnalysis> => {
-  const response = await api.get('/social-network-analysis', {
+  const response = await analysisApi.get('/social-network-analysis', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
@@ -831,7 +833,7 @@ export const getCrossRepoSocialNetworkAnalysis = async (
   projectId: string,
   refresh?: boolean
 ): Promise<CrossRepoSocialNetworkAnalysis> => {
-  const response = await api.get('/cross-repo-social-network-analysis', {
+  const response = await analysisApi.get('/cross-repo-social-network-analysis', {
     params: { projectId, refresh: refresh ? 'true' : undefined },
   });
   return response.data;
@@ -922,7 +924,7 @@ export const getRiskAnalytics = async (
   refresh?: boolean,
   includeAIInsights?: boolean
 ): Promise<RiskAnalytics> => {
-  const response = await api.get('/risk-analytics', {
+  const response = await analysisApi.get('/risk-analytics', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
@@ -936,7 +938,7 @@ export const getCrossRepoRiskAnalytics = async (
   projectId: string,
   refresh?: boolean
 ): Promise<CrossRepoRiskAnalytics> => {
-  const response = await api.get('/cross-repo-risk-analytics', {
+  const response = await analysisApi.get('/cross-repo-risk-analytics', {
     params: { projectId, refresh: refresh ? 'true' : undefined },
   });
   return response.data;
@@ -1115,7 +1117,7 @@ export const getTechnicalDebtIndicators = async (
   includeAIInsights?: boolean
 ): Promise<TechnicalDebtIndicators> => {
   // Start the job or get cached result
-  const jobResponse = await api.get('/technical-debt-indicators', {
+  const jobResponse = await analysisApi.get('/technical-debt-indicators', {
     params: {
       repoId,
       refresh: refresh ? 'true' : undefined,
@@ -1149,7 +1151,7 @@ export const getTechnicalDebtIndicators = async (
   return new Promise((resolve, reject) => {
     const pollInterval = setInterval(async () => {
       try {
-        const statusResponse = await api.get('/technical-debt-indicators', {
+        const statusResponse = await analysisApi.get('/technical-debt-indicators', {
           params: { jobId },
         });
         const status: JobStatus = statusResponse.data;
@@ -1181,14 +1183,14 @@ export const startTechnicalDebtIndicators = async (
   repoId: string,
   refresh: boolean
 ): Promise<TechnicalDebtIndicators | { jobId: string }> => {
-  const response = await api.get('/technical-debt-indicators', {
+  const response = await analysisApi.get('/technical-debt-indicators', {
     params: { repoId, refresh },
   });
   return response.data;
 };
 
 export const getTechnicalDebtIndicatorsStatus = async (jobId: string): Promise<JobStatus> => {
-  const response = await api.get('/technical-debt-indicators', {
+  const response = await analysisApi.get('/technical-debt-indicators', {
     params: { jobId },
   });
   return response.data;
@@ -1198,7 +1200,7 @@ export const getCrossRepoTechnicalDebtIndicators = async (
   projectId: string,
   refresh?: boolean
 ): Promise<CrossRepoTechnicalDebtIndicators> => {
-  const response = await api.get('/cross-repo-technical-debt-indicators', {
+  const response = await analysisApi.get('/cross-repo-technical-debt-indicators', {
     params: { projectId, refresh: refresh ? 'true' : undefined },
   });
   return response.data;
@@ -1272,12 +1274,12 @@ export interface AnalyzeAllJobStatus {
 }
 
 export const runAllAnalyses = async (repoId: string): Promise<AnalyzeAllJobResponse> => {
-  const response = await api.post(`/repositories/${repoId}/analyze-all`);
+  const response = await analysisApi.post(`/repositories/${repoId}/analyze-all`);
   return response.data;
 };
 
 export const runProjectAllAnalyses = async (projectId: string): Promise<AnalyzeAllJobResponse> => {
-  const response = await api.post(`/projects/${projectId}/analyze-all`);
+  const response = await analysisApi.post(`/projects/${projectId}/analyze-all`);
   return response.data;
 };
 
