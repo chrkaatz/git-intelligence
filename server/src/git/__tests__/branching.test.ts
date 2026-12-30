@@ -39,9 +39,10 @@ describe('branching', () => {
     git('commit', '-q', '-m', message);
   };
   const branchWith = (name: string, count = 1) => {
+    const current = git('branch', '--show-current');
     git('checkout', '-q', '-b', name);
     for (let i = 0; i < count; i++) commit(name);
-    git('checkout', '-q', '-');
+    git('checkout', '-q', current);
   };
   const merge = (name: string, message = `Merge branch '${name}'`) =>
     git('merge', '-q', '--no-ff', '-m', message, name);
@@ -59,6 +60,9 @@ describe('branching', () => {
     day = 0;
     commits = 0;
     git('init', '-q', '-b', 'main');
+    // The dates are old enough for the automatic cleanup to remove things
+    git('config', 'gc.auto', '0');
+    git('config', 'maintenance.auto', 'false');
     commit();
   });
 
