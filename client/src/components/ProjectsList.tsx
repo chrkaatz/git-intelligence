@@ -62,6 +62,7 @@ export function ProjectsList({
   const pollingIntervalsRef = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map());
 
   // Fetch active jobs on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only run on mount
   useEffect(() => {
     const fetchActiveJobs = async () => {
       try {
@@ -85,8 +86,9 @@ export function ProjectsList({
     fetchActiveJobs();
 
     return () => {
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      pollingIntervalsRef.current.forEach((interval) => clearInterval(interval));
+      pollingIntervalsRef.current.forEach((interval) => {
+        clearInterval(interval);
+      });
     };
   }, []);
 
@@ -128,6 +130,7 @@ export function ProjectsList({
     pollingIntervalsRef.current.set(key, interval);
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: startPollingStatus only uses refs and state setters
   const handleRunAllAnalyses = useCallback(
     async (repoId: string, e: React.MouseEvent) => {
       e.stopPropagation();
@@ -186,6 +189,7 @@ export function ProjectsList({
     [analysisJobs]
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: startPollingStatus only uses refs and state setters
   const handleRunAllAnalysesForProject = useCallback(
     async (projectId: string, e: React.MouseEvent) => {
       e.stopPropagation();

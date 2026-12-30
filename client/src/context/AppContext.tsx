@@ -33,6 +33,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only load on mount
   useEffect(() => {
     refreshData();
   }, []);

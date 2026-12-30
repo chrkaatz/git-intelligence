@@ -12,7 +12,10 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import type { CrossRepoDeveloperStats, CrossRepoDeveloperAnalytics } from '../api';
+import type {
+  CrossRepoDeveloperStats,
+  CrossRepoDeveloperAnalytics as CrossRepoDeveloperAnalyticsData,
+} from '../api';
 import {
   Code,
   GitCommit,
@@ -25,7 +28,7 @@ import {
 } from 'lucide-react';
 
 interface CrossRepoDeveloperAnalyticsProps {
-  analytics: CrossRepoDeveloperAnalytics;
+  analytics: CrossRepoDeveloperAnalyticsData;
   loading?: boolean;
 }
 

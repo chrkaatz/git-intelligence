@@ -218,7 +218,9 @@ export function ProjectsSidebar({
     // Mark all repos as fetching
     setFetchingRepos((prev) => {
       const next = new Set(prev);
-      projectRepos.forEach((repo) => next.add(repo.id));
+      projectRepos.forEach((repo) => {
+        next.add(repo.id);
+      });
       return next;
     });
 
@@ -247,7 +249,9 @@ export function ProjectsSidebar({
     // Clear all fetching states
     setFetchingRepos((prev) => {
       const next = new Set(prev);
-      projectRepos.forEach((repo) => next.delete(repo.id));
+      projectRepos.forEach((repo) => {
+        next.delete(repo.id);
+      });
       return next;
     });
 

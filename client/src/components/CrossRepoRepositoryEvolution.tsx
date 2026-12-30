@@ -121,7 +121,9 @@ export function CrossRepoRepositoryEvolution({
           repos: new Set<string>(),
           totalCommits: 0,
         };
-        p.repos.forEach((r) => existing.repos.add(r));
+        p.repos.forEach((r) => {
+          existing.repos.add(r);
+        });
         monthlyMap.set(monthKey, {
           repoCount: existing.repos.size,
           repos: existing.repos,

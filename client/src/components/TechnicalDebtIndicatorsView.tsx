@@ -241,12 +241,12 @@ export function TechnicalDebtIndicatorsView() {
     };
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only fetch when the repository changes
   useEffect(() => {
     // Fetch indicators on mount
     if (repoId) {
       fetchIndicators(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repoId]); // Only depend on repoId, not fetchIndicators to avoid re-fetching
 
   // Check Ollama settings when indicators are loaded (but don't auto-fetch insights)

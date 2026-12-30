@@ -14,7 +14,7 @@ export interface OllamaContextType {
   reloadSettings: () => Promise<void>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// biome-ignore lint/style/useComponentExportOnlyModules: the context belongs to this provider
 export const OllamaContext = createContext<OllamaContextType | undefined>(undefined);
 
 export function OllamaProvider({ children }: { children: ReactNode }) {

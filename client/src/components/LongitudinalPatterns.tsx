@@ -12,11 +12,11 @@ import {
   ComposedChart,
   Area,
 } from 'recharts';
-import type { LongitudinalPatterns } from '../api';
+import type { LongitudinalPatterns as LongitudinalPatternsData } from '../api';
 import { TrendingUp, Users, Clock, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
 
 interface LongitudinalPatternsProps {
-  patterns: LongitudinalPatterns;
+  patterns: LongitudinalPatternsData;
   selectedAuthorName?: string | null;
   onAuthorSelect?: (authorName: string | null) => void;
 }

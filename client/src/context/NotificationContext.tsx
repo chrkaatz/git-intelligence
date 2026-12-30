@@ -88,7 +88,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// biome-ignore lint/style/useComponentExportOnlyModules: the hook belongs to this provider
 export function useNotifications() {
   const context = useContext(NotificationContext);
   if (!context) {

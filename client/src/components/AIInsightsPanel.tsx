@@ -39,7 +39,6 @@ export function AIInsightsPanel({
     // Set key when insights/error first appear (only once per appearance)
     // This is intentional - we need to trigger a remount when insights appear
     if ((insightsJustAppeared || errorJustAppeared) && autoOpenKey === null) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAutoOpenKey(Date.now());
     }
 

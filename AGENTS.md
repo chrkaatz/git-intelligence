@@ -64,18 +64,18 @@ git-intelligence/
 
 #### Backend (`server/`)
 
-- **Runtime**: Node.js (v18+)
+- **Runtime**: Node.js (v22+)
 - **Framework**: Express 5.1.0
 - **Language**: TypeScript 5.9.3
-- **Git Operations**: simple-git 3.30.0
+- **Git Operations**: simple-git 4
 - **File Upload**: multer 2.0.2
-- **ZIP Handling**: adm-zip 0.5.16
+- **ZIP Handling**: adm-zip 0.7
 - **CORS**: cors 2.8.5
-- **Persistence**: LowDB 7.0.1 (JSON file-based database with schema versioning)
+- **Persistence**: LowDB 7 (JSON file-based database with schema versioning)
 - **Database File**: `server/db.json` (replaces `projects.json`)
 - **Dev Server**: nodemon 3.1.11 with ts-node 10.9.2
-- **Testing**: Vitest 2.1.8 with coverage support
-- **UUID**: uuid 13.0.0 for generating IDs
+- **Testing**: Vitest 5 with coverage support
+- **UUID**: uuid 14 for generating IDs
 - **AI Integration**: Ollama service integration (optional, for AI-powered analysis)
 
 ## Project Structure
@@ -562,7 +562,7 @@ cd server && npm run build
 - `dev`: Vite development server
 - `build`: TypeScript compilation + Vite build
 - `preview`: Preview production build
-- `lint`: ESLint check
+- `lint`: Biome check (rules in `client/biome.jsonc`; Prettier does the formatting)
 
 **Server (`server/package.json`)**:
 
@@ -698,7 +698,7 @@ When implementing new features or making significant changes, always update the 
 
 ## Testing Considerations
 
-- **Test Framework**: Vitest 2.1.8 with coverage support
+- **Test Framework**: Vitest 5 with coverage support
 - **Test Location**: `server/src/**/__tests__/`
 - **Coverage**: Generated in `server/coverage/` directory
 - **Test Commands**:

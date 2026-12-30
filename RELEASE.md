@@ -23,6 +23,11 @@
 - "Analyze All" steps that time out now stop their git processes.
 - Cached statistics and developer analytics are recalculated once after the update (schema version 7).
 
+### 🔧 Maintenance
+
+- Updated the dependencies, including major versions of simple-git, adm-zip, uuid and Vitest.
+- Replaced ESLint with Biome for linting the client. Prettier still formats the code.
+
 ---
 
 ## v0.3.1

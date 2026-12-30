@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { GitCommit, Users, FileCode } from 'lucide-react';
 import type { GitStats } from '../api';
 
