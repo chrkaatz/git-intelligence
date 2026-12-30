@@ -53,9 +53,16 @@ describe('repositoryEvolution', () => {
               `${hash2}|2024-01-02T11:00:00Z|Add feature\n` +
               '20\t3\tfile2.ts\n'
           )
-          .mockResolvedValueOnce(`${hash3}|2024-01-01T10:00:00Z|Release v1.0.0`),
+          .mockResolvedValueOnce(
+            [
+              hash3,
+              '2024-01-01T10:00:00Z',
+              'tag: refs/tags/v1.0.0, tag: refs/tags/latest',
+              'Release v1.0.0',
+            ].join('\0')
+          ),
         tags: vi.fn().mockResolvedValue({
-          all: ['v1.0.0'],
+          all: ['latest', 'v1.0.0'],
         }),
       };
 
@@ -68,6 +75,9 @@ describe('repositoryEvolution', () => {
       expect(result.growthCurve).toBeDefined();
       expect(result.churnMetrics).toBeDefined();
       expect(result.totalCommits).toBeGreaterThan(0);
+      expect(result.releases.map((release) => release.tag).sort()).toEqual(['latest', 'v1.0.0']);
+      // One call for the history and one for all tags together
+      expect(mockGit.raw).toHaveBeenCalledTimes(2);
     });
 
     it('should apply a since-months window to git log when configured', async () => {

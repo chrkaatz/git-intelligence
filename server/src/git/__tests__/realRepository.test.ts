@@ -1,0 +1,88 @@
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getRepositoryEvolution } from '../repositoryEvolution';
+
+// These tests run real git, so that they see its exact output format.
+vi.mock('../../db');
+
+describe('analysis of a real repository', () => {
+  let repo: string;
+
+  const git = (args: string[], date = '2024-01-01T12:00:00+0000') =>
+    execFileSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: os.devNull,
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'Ada',
+        GIT_AUTHOR_EMAIL: 'ada@example.com',
+        GIT_AUTHOR_DATE: date,
+        GIT_COMMITTER_NAME: 'Ada',
+        GIT_COMMITTER_EMAIL: 'ada@example.com',
+        GIT_COMMITTER_DATE: date,
+      },
+    }).trim();
+
+  const commit = (lines: number, message: string, date?: string) => {
+    fs.writeFileSync(path.join(repo, 'file.txt'), 'line\n'.repeat(lines));
+    git(['add', '.']);
+    git(['commit', '-q', '-m', message], date);
+    return git(['rev-parse', 'HEAD']);
+  };
+
+  beforeEach(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'git-intelligence-'));
+    git(['init', '-q']);
+  });
+
+  afterEach(() => {
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('should list lightweight, annotated and shared tags with their commits', async () => {
+    const first = commit(1, 'Release | one', '2024-01-01T12:00:00+0000');
+    git(['tag', 'v1.0.0']);
+    git(['tag', 'also,v1|x']);
+    const second = commit(2, 'Release two', '2024-02-01T12:00:00+0000');
+    // The release date is the commit's, not the tag's
+    git(['tag', '-a', 'v2.0.0', '-m', 'Tag message'], '2024-03-01T12:00:00+0000');
+    commit(3, 'Not released', '2024-04-01T12:00:00+0000');
+
+    const { releases } = await getRepositoryEvolution(repo, false, undefined, 0);
+
+    const one = { date: '2024-01-01T12:00:00.000Z', commitHash: first, message: 'Release | one' };
+    const two = { date: '2024-02-01T12:00:00.000Z', commitHash: second, message: 'Release two' };
+    expect(releases).toHaveLength(3);
+    expect(releases).toEqual(
+      expect.arrayContaining([
+        { tag: 'v1.0.0', ...one },
+        { tag: 'also,v1|x', ...one },
+        { tag: 'v2.0.0', ...two },
+      ])
+    );
+  });
+
+  it('should leave out tags from before the time window', async () => {
+    commit(1, 'old', '2020-01-01T12:00:00+0000');
+    git(['tag', 'v1.0.0']);
+    commit(2, 'recent', new Date().toISOString());
+    git(['tag', 'v2.0.0']);
+
+    const { releases } = await getRepositoryEvolution(repo, false, undefined, 6);
+
+    expect(releases.map((release) => release.tag)).toEqual(['v2.0.0']);
+  });
+
+  it('should have no releases when there are no tags', async () => {
+    commit(1, 'only');
+
+    const { releases } = await getRepositoryEvolution(repo, false, undefined, 0);
+
+    expect(releases).toEqual([]);
+  });
+});

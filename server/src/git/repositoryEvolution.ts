@@ -85,39 +85,32 @@ export async function getRepositoryEvolution(
     const tagsList = await git.tags();
     const tags: ReleaseInfo[] = [];
 
-    // For each tag, get its commit info
-    for (const tagName of tagsList.all) {
-      try {
-        const tagInfo = await git.raw([
-          'log',
-          '-1',
-          '--pretty=format:%H|%ad|%s',
-          '--date=iso',
-          ...(sinceArg ? [sinceArg] : []),
-          tagName,
-        ]);
-        const parts = tagInfo.trim().split('|');
-        if (parts.length >= 2) {
-          const commitHash = parts[0];
-          const dateStr = parts[1];
-          const message = parts[2] || undefined;
-
-          try {
-            const tagDate = new Date(dateStr);
-            if (!isNaN(tagDate.getTime())) {
-              tags.push({
-                tag: tagName,
-                date: tagDate.toISOString(),
-                commitHash,
-                message,
-              });
-            }
-          } catch {
-            // Skip invalid dates
-          }
+    // Read the commits of all tags in one call. Without tags, git would show HEAD instead.
+    if (tagsList.all.length > 0) {
+      const taggedCommitsRaw = await git.raw([
+        'log',
+        '--no-walk',
+        '--tags',
+        '--decorate=full',
+        '--decorate-refs=refs/tags/*',
+        '--pretty=format:%H%x00%ad%x00%D%x00%s',
+        '--date=iso',
+        ...(sinceArg ? [sinceArg] : []),
+      ]);
+      const taggedCommits = new Map<string, Omit<ReleaseInfo, 'tag'>>();
+      for (const line of taggedCommitsRaw.split('\n')) {
+        const [commitHash, dateStr, refs, message] = line.split('\0');
+        const date = new Date(dateStr);
+        if (!refs || isNaN(date.getTime())) continue;
+        const release = { date: date.toISOString(), commitHash, message: message || undefined };
+        // Refs look like "tag: refs/tags/v1.0.0, tag: refs/tags/latest"
+        for (const ref of refs.split(', ')) {
+          taggedCommits.set(ref.replace(/^tag: refs\/tags\//, ''), release);
         }
-      } catch {
-        // Skip tags that can't be processed
+      }
+      for (const tag of tagsList.all) {
+        const release = taggedCommits.get(tag);
+        if (release) tags.push({ tag, ...release });
       }
     }
 
