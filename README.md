@@ -528,6 +528,8 @@ Understand collaboration patterns:
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
+Dependabot proposes updates once a week, 5 days after their release (14 days for major ones). Minor and patch updates are merged automatically when CI passes. Major updates have to be reviewed and merged by hand.
+
 ## 📝 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

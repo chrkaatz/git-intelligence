@@ -5,6 +5,11 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    # New versions wait, as broken or malicious ones are mostly found in the first days.
+    # Security updates don't wait.
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
     open-pull-requests-limit: 10
     # One pull request a week for all small updates. Major ones still get their own.
     groups:
@@ -23,6 +28,11 @@ updates:
     directory: '/client'
     schedule:
       interval: 'weekly'
+    # New versions wait, as broken or malicious ones are mostly found in the first days.
+    # Security updates don't wait.
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
     open-pull-requests-limit: 10
     # One pull request a week for all small updates. Major ones still get their own.
     groups:
@@ -46,6 +56,11 @@ updates:
     directory: '/server'
     schedule:
       interval: 'weekly'
+    # New versions wait, as broken or malicious ones are mostly found in the first days.
+    # Security updates don't wait.
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
     open-pull-requests-limit: 10
     # One pull request a week for all small updates. Major ones still get their own.
     groups:
@@ -70,6 +85,10 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    # New versions wait, as broken or malicious ones are mostly found in the first days.
+    # Security updates don't wait.
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 5
     labels:
       - 'dependencies'

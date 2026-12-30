@@ -592,6 +592,10 @@ Biome is installed and configured (`biome.jsonc`) in the root, so run `npm insta
 - `test:watch`: Run Vitest in watch mode
 - `test:coverage`: Run tests with coverage report
 
+### Dependency Updates
+
+Dependabot groups minor and patch updates (`.github/dependabot.yml`), and the `merge-dependabot` job in `ci.yml` merges them after CI has passed. `@types/node` has to match the version of Node.js in the Dockerfiles and CI.
+
 ## Important Notes and Gotchas
 
 ### Git Repository Requirements
