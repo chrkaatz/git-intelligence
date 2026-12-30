@@ -315,6 +315,25 @@ Next to the period, there is a "Branch" filter:
 
 With a branch, the files and releases are also those of the branch, whatever is checked out. Only the checks for CI configuration and coverage reports still look at the files on disk, and the lists of branches always show all of them. If a local branch and the one of `origin` differ, the one with the newer commit counts.
 
+### Branching Strategy
+
+"Technical Debt Indicators" has a "Branching" section. It detects how a repository works with branches, and says why:
+
+- **Trunk based**: mostly direct commits, or branches that are merged within two days
+- **GitHub flow**: branches or pull requests that take longer
+- **Git flow**: a `develop` branch in use next to `main` or `master`
+- **Release or environment branches**: several `release/...` branches, or ones like `staging`
+
+If the result is not clear or wrong, select the strategy yourself. It is saved for the repository, and decides which branches need attention:
+
+|                            | Abandoned after (without a commit) | Drifting after (since its first commit) |
+| -------------------------- | ---------------------------------- | --------------------------------------- |
+| Trunk based                | 14 days                            | 7 days                                  |
+| GitHub flow, or not clear  | 60 days                            | 30 days                                 |
+| Git flow, release branches | 90 days                            | 60 days                                 |
+
+"Safe to delete" are branches whose changes are all in the branch they came from, also after a rebase or squash. A squash that was changed while merging is not recognized. Nothing is ever deleted or changed in your repository.
+
 ### Combining the Identities of a Contributor
 
 People often commit with several names or email addresses. To count them as one contributor, add a [`.mailmap`](https://git-scm.com/docs/gitmailmap) file to the root of the repository, with the name and address to show first:

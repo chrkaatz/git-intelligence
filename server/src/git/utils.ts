@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import path from 'path';
 import { getBranchArgs } from './branch.js';
 import { createGit, throwIfGitAborted } from './client.js';
@@ -433,6 +434,19 @@ export async function getLatestCommitHash(repoPath: string): Promise<string | nu
     console.error(`Error getting latest commit hash for ${repoPath}:`, error);
     return null;
   }
+}
+
+/**
+ * Changes whenever a branch is added, moved or deleted
+ */
+export async function getBranchesHash(repoPath: string): Promise<string> {
+  const refs = await createGit(repoPath).raw([
+    'for-each-ref',
+    '--format=%(objectname) %(refname)',
+    'refs/heads/',
+    'refs/remotes/',
+  ]);
+  return createHash('sha256').update(refs).digest('hex');
 }
 
 /**

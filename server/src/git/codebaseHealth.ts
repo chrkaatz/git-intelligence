@@ -1,5 +1,6 @@
 import type { SimpleGit } from 'simple-git';
 import { getBranchArgs } from './branch.js';
+import { getBranchingFacts, judgeBranches } from './branching.js';
 import { createGit } from './client.js';
 import { analyzeWithEarlierCommits, getAnalysisDate, getDateRangeArgs } from './dateRange.js';
 import {
@@ -54,94 +55,18 @@ async function analyzeRepositoryHygiene(
   const unmergedBranches: BranchInfo[] = [];
 
   try {
-    // Get all branches using for-each-ref (more reliable)
-    const branchesRaw = await git.raw([
-      'for-each-ref',
-      '--format=%(refname:short)|%(committerdate:iso)',
-      'refs/heads/',
-      'refs/remotes/',
-    ]);
-    const branches = branchesRaw
-      .split('\n')
-      .filter((line) => line.trim() && !line.includes('HEAD'))
-      .map((line) => {
-        const [name, dateStr] = line.split('|');
-        return {
-          name: name?.trim() || '',
-          date: dateStr ? new Date(dateStr.trim()) : null,
-        };
-      })
-      .filter((b) => b.name && b.date && !isNaN(b.date.getTime()));
-
+    const { branches } = judgeBranches(await getBranchingFacts(git), undefined, now);
     branchCount = branches.length;
-
-    // Get merged branches (branches that have been merged into a default branch)
-    let mergedBranches: Set<string> = new Set();
-    try {
-      // Resolve the first valid default branch ref (local first, then origin remote).
-      const candidateRefs = [
-        'main',
-        'master',
-        'develop',
-        'origin/main',
-        'origin/master',
-        'origin/develop',
-      ];
-      let mergedBaseRef: string | null = null;
-
-      for (const branchRef of candidateRefs) {
-        try {
-          await git.raw(['rev-parse', '--verify', '--quiet', `${branchRef}^{commit}`]);
-          mergedBaseRef = branchRef;
-          break;
-        } catch {
-          // Branch ref doesn't exist, try next candidate
-        }
-      }
-
-      if (mergedBaseRef) {
-        const mergedRaw = await git.raw(['branch', '-a', '--merged', mergedBaseRef]);
-        mergedBranches = new Set(
-          mergedRaw
-            .split('\n')
-            .filter((line) => line.trim() && !line.includes('HEAD'))
-            .map((line) => {
-              // Clean up branch name (remove * prefix, remotes/origin/ prefix)
-              return line
-                .trim()
-                .replace(/^\*\s*/, '')
-                .replace(/^remotes\/origin\//, '')
-                .replace(/^remotes\//, '');
-            })
-        );
-      }
-    } catch (error) {
-      console.warn('Could not determine merged branches:', error);
-    }
-
-    // Analyze unmerged branches
     for (const branch of branches) {
-      const branchName = branch.name.replace(/^origin\//, '').replace(/^remotes\//, '');
-      if (branchName === 'main' || branchName === 'master' || branchName === 'develop') {
-        continue; // Skip main branches
-      }
-
-      const isMerged = mergedBranches.has(branchName) || mergedBranches.has(`origin/${branchName}`);
-      if (!isMerged && branch.date) {
-        unmergedBranchCount++;
-        const daysSince = Math.floor(
-          (now.getTime() - branch.date.getTime()) / (1000 * 60 * 60 * 24)
-        );
-        if (daysSince > oldestUnmergedBranchDays) {
-          oldestUnmergedBranchDays = daysSince;
-        }
-        unmergedBranches.push({
-          name: branchName,
-          lastCommitDate: branch.date.toISOString(),
-          daysSinceLastCommit: daysSince,
-          isMerged: false,
-        });
-      }
+      if (branch.mergedBy || branch.status === 'permanent') continue;
+      unmergedBranchCount++;
+      oldestUnmergedBranchDays = Math.max(oldestUnmergedBranchDays, branch.daysSinceLastCommit);
+      unmergedBranches.push({
+        name: branch.name,
+        lastCommitDate: branch.lastCommitDate,
+        daysSinceLastCommit: branch.daysSinceLastCommit,
+        isMerged: false,
+      });
     }
 
     // Sort by age (oldest first)

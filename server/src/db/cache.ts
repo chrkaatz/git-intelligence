@@ -2,9 +2,11 @@ import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { getDb } from './database.js';
-import { getLatestCommitHash } from '../git/utils.js';
+import { getBranchesHash, getLatestCommitHash } from '../git/utils.js';
 import { getBranch, getBranchKey } from '../git/branch.js';
+import { judgeBranches } from '../git/branching.js';
 import { getDateRangeKey } from '../git/dateRange.js';
+import { getBranchingStrategy } from './repositories.js';
 import type { DatabaseSchema } from './types.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,12 +40,19 @@ interface CacheEntry {
 
 /**
  * The latest commit hash. If there is a .mailmap, a hash of it is added, because it changes the
- * authors in every analysis, even before it is committed.
+ * authors in every analysis, even before it is committed. withBranches also adds one of all branches,
+ * as they can be deleted or merged without a new commit.
  */
-async function getRepositoryVersion(repoPath: string): Promise<string | null> {
-  const commitHash = await getLatestCommitHash(repoPath);
+async function getRepositoryVersion(
+  repoPath: string,
+  withBranches: boolean
+): Promise<string | null> {
+  let commitHash = await getLatestCommitHash(repoPath);
   if (!commitHash) {
     return null;
+  }
+  if (withBranches) {
+    commitHash += `:${await getBranchesHash(repoPath)}`;
   }
   try {
     const mailmap = fs.readFileSync(path.join(repoPath, '.mailmap'));
@@ -51,6 +60,14 @@ async function getRepositoryVersion(repoPath: string): Promise<string | null> {
   } catch {
     return commitHash;
   }
+}
+
+function dependsOnBranches(cacheName: CacheName, baseKey: string): boolean {
+  return (
+    cacheName === 'technicalDebtCache' ||
+    cacheName === 'codebaseHealthCache' ||
+    (cacheName === 'aiInsightsCache' && baseKey.endsWith(':technical-debt-indicators'))
+  );
 }
 
 /**
@@ -72,7 +89,10 @@ async function readCache(
     return null;
   }
 
-  const currentCommitHash = await getRepositoryVersion(repoPath);
+  const currentCommitHash = await getRepositoryVersion(
+    repoPath,
+    dependsOnBranches(cacheName, baseKey)
+  );
   const isValid =
     currentCommitHash || cached.latestCommitHash
       ? currentCommitHash === cached.latestCommitHash
@@ -99,7 +119,10 @@ async function writeCache(
   const rangeKey = getDateRangeKey();
   const key = baseKey + rangeKey + getBranchKey();
   const database = await getDb();
-  const latestCommitHash = await getRepositoryVersion(repoPath);
+  const latestCommitHash = await getRepositoryVersion(
+    repoPath,
+    dependsOnBranches(cacheName, baseKey)
+  );
   const entry = {
     ...value,
     cachedAt: new Date().toISOString(),
@@ -229,7 +252,13 @@ export async function getCachedTechnicalDebtIndicators(
   repoPath: string,
   maxAgeMs: number = ANALYSIS_MAX_AGE_MS
 ): Promise<any | null> {
-  return readCache('technicalDebtCache', repoPath, repoPath, 'indicators', maxAgeMs);
+  const cached = await readCache('technicalDebtCache', repoPath, repoPath, 'indicators', maxAgeMs);
+  if (!cached?.branching) {
+    return cached;
+  }
+  // The age of the branches and the strategy that was set may be others by now
+  const branching = judgeBranches(cached.branching, await getBranchingStrategy(repoPath));
+  return { ...cached, branching };
 }
 
 export async function setCachedTechnicalDebtIndicators(

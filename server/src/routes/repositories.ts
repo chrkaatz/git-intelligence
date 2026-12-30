@@ -5,11 +5,13 @@ import {
   addRepository,
   removeRepository,
   reorderRepositories,
+  setBranchingStrategy,
 } from '../db.js';
 import { createGit } from '../git/client.js';
 import { clearCache } from '../db/cache.js';
 import fs from 'fs';
 import { getBranch, listBranches } from '../git/branch.js';
+import { BRANCHING_STRATEGIES } from '../git/branching.js';
 import { getDateRange } from '../git/dateRange.js';
 import { branch } from '../middleware/branch.js';
 import { dateRange } from '../middleware/dateRange.js';
@@ -72,6 +74,26 @@ router.get('/:id/branches', async (req: Request<{ id: string }>, res: Response) 
   } catch (error) {
     console.error('Failed to read the branches:', error);
     res.status(500).json({ error: 'Failed to read the branches' });
+  }
+});
+
+// The strategy is one of BRANCHING_STRATEGIES, or null to detect it
+router.put('/:id/branching-strategy', async (req: Request<{ id: string }>, res: Response) => {
+  const { strategy } = req.body ?? {};
+  if (strategy !== null && !BRANCHING_STRATEGIES.includes(strategy)) {
+    return res
+      .status(400)
+      .json({ error: `Strategy has to be null or one of ${BRANCHING_STRATEGIES.join(', ')}` });
+  }
+  try {
+    const repository = await setBranchingStrategy(req.params.id, strategy ?? undefined);
+    if (!repository) {
+      return res.status(404).json({ error: 'Repository not found' });
+    }
+    res.json(repository);
+  } catch (error) {
+    console.error('Failed to set the branching strategy:', error);
+    res.status(500).json({ error: 'Failed to set the branching strategy' });
   }
 });
 

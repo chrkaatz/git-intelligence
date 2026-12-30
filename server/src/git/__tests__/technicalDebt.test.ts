@@ -1,3 +1,4 @@
+import { judgeBranches, NO_BRANCHING } from '../branching';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getTechnicalDebtIndicators, getCrossRepoTechnicalDebtIndicators } from '../technicalDebt';
 import { simpleGit } from 'simple-git';
@@ -31,10 +32,7 @@ describe('technicalDebt', () => {
       quickFixCommits?: string;
       commentedOutCode?: string;
       lsFiles?: string;
-      forEachRef?: string;
-      branchMerged?: string;
       lockfileLog?: string;
-      showRefMain?: boolean;
     } = {}
   ) {
     return {
@@ -42,19 +40,6 @@ describe('technicalDebt', () => {
       raw: vi.fn().mockImplementation((args: string[]) => {
         const cmd = args[0];
         const argsStr = args.join(' ');
-
-        // show-ref for default branch detection
-        if (cmd === 'show-ref' && argsStr.includes('refs/heads/main')) {
-          return overrides.showRefMain !== false
-            ? Promise.resolve('')
-            : Promise.reject(new Error('Not found'));
-        }
-        if (
-          cmd === 'show-ref' &&
-          (argsStr.includes('refs/heads/master') || argsStr.includes('refs/heads/develop'))
-        ) {
-          return Promise.reject(new Error('Not found'));
-        }
 
         // huge commits
         if (
@@ -86,16 +71,6 @@ describe('technicalDebt', () => {
         // ls-files
         if (cmd === 'ls-files') {
           return Promise.resolve(overrides.lsFiles || '');
-        }
-
-        // for-each-ref
-        if (cmd === 'for-each-ref') {
-          return Promise.resolve(overrides.forEachRef || '');
-        }
-
-        // branch --merged
-        if (cmd === 'branch' && argsStr.includes('--merged')) {
-          return Promise.resolve(overrides.branchMerged || '');
         }
 
         // log for lockfiles
@@ -151,14 +126,7 @@ describe('technicalDebt', () => {
         quickFixCommits: [],
         largeBinaryFiles: [],
         vendoredCodeGrowth: [],
-        longLivedBranches: [],
-        branchProliferation: {
-          totalBranches: 0,
-          activeBranches: 0,
-          mergedBranches: 0,
-          unmergedBranches: 0,
-          riskLevel: 'low' as const,
-        },
+        branching: judgeBranches(NO_BRANCHING, undefined),
         dependencyDrift: {
           lockfiles: [],
           dependencyBumps: [],
@@ -359,35 +327,6 @@ describe('technicalDebt', () => {
       const binaryFile = result.largeBinaryFiles[0];
       expect(binaryFile.sizeBytes).toBeGreaterThanOrEqual(1024 * 1024);
       expect(['low', 'medium', 'high']).toContain(binaryFile.riskLevel);
-    });
-
-    it('should analyze branch proliferation', async () => {
-      mockGetCachedTechnicalDebtIndicators.mockResolvedValue(null);
-
-      const mockGit = createMockGit({
-        forEachRef:
-          'main|2024-01-01T10:00:00Z\n' +
-          'feature-1|2024-01-01T10:00:00Z\n' +
-          'feature-2|2024-01-02T11:00:00Z\n' +
-          'feature-3|2024-01-03T12:00:00Z\n',
-        branchMerged: 'feature-1\nfeature-2\n',
-      });
-
-      vi.mocked(simpleGit).mockReturnValue(mockGit as any);
-      mockFs.existsSync.mockReturnValue(false);
-      mockFs.statSync.mockReturnValue({
-        isFile: () => false,
-        isDirectory: () => false,
-        size: 0,
-      } as any);
-      mockFs.readdirSync.mockReturnValue([]);
-      mockPath.join.mockImplementation((...args) => args.join('/'));
-
-      const result = await getTechnicalDebtIndicators('/test/repo', false);
-
-      expect(result.branchProliferation).toBeDefined();
-      expect(result.branchProliferation.totalBranches).toBeGreaterThan(0);
-      expect(['low', 'medium', 'high']).toContain(result.branchProliferation.riskLevel);
     });
 
     it('should analyze dependency drift', async () => {

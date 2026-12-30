@@ -10,7 +10,12 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import type { TechnicalDebtIndicators as TechnicalDebtIndicatorsType } from '../api';
+import type {
+  BranchingStrategy,
+  TechnicalDebtIndicators as TechnicalDebtIndicatorsType,
+} from '../api';
+import { getProblemBranches } from '../branching';
+import { BranchingSection } from './BranchingSection';
 import { getRiskColor, getRiskLabel } from './common/riskUtils';
 import {
   Code,
@@ -27,9 +32,13 @@ import {
 
 interface TechnicalDebtIndicatorsProps {
   indicators: TechnicalDebtIndicatorsType;
+  onStrategyChange: (strategy: BranchingStrategy | null) => Promise<void>;
 }
 
-export function TechnicalDebtIndicators({ indicators }: TechnicalDebtIndicatorsProps) {
+export function TechnicalDebtIndicators({
+  indicators,
+  onStrategyChange,
+}: TechnicalDebtIndicatorsProps) {
   const [selectedSection, setSelectedSection] = useState<
     | 'commented-code'
     | 'huge-commits'
@@ -81,9 +90,9 @@ export function TechnicalDebtIndicators({ indicators }: TechnicalDebtIndicatorsP
     },
     {
       id: 'branches' as const,
-      label: 'Branches',
+      label: 'Branching',
       icon: GitBranch,
-      count: indicators.longLivedBranches.length,
+      count: getProblemBranches(indicators.branching).length,
     },
     {
       id: 'dependencies' as const,
@@ -640,133 +649,8 @@ export function TechnicalDebtIndicators({ indicators }: TechnicalDebtIndicatorsP
         </div>
       )}
 
-      {/* Long-Lived Branches Section */}
       {selectedSection === 'branches' && (
-        <div className="space-y-6">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-              <GitBranch className="w-5 h-5 text-blue-500" />
-              Long-Lived Branches
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              Branches that exist for extended periods without merging, indicating abandoned
-              features, incomplete work, or process issues.
-            </p>
-          </div>
-
-          {indicators.longLivedBranches.length === 0 ? (
-            <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 text-center text-gray-500">
-              No long-lived branches found.
-            </div>
-          ) : (
-            <>
-              <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-                <div className="mb-4 grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Total Branches</div>
-                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                      {indicators.branchProliferation.totalBranches}
-                    </div>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Active Branches</div>
-                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                      {indicators.branchProliferation.activeBranches}
-                    </div>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Merged</div>
-                    <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                      {indicators.branchProliferation.mergedBranches}
-                    </div>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
-                    <div className="text-sm text-gray-500 dark:text-gray-400">Unmerged</div>
-                    <div className="text-2xl font-bold text-red-600 dark:text-red-400">
-                      {indicators.branchProliferation.unmergedBranches}
-                    </div>
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead className="bg-gray-50 dark:bg-gray-900">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Branch
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Created
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Last Commit
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Age (days)
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Commits
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Status
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                          Risk
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                      {indicators.longLivedBranches.slice(0, 50).map((branch, index) => (
-                        <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                          <td className="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100">
-                            {branch.branchName}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                            {new Date(branch.createdAt).toLocaleDateString()}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                            {new Date(branch.lastCommitDate).toLocaleDateString()}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                            {branch.daysSinceCreation}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                            {branch.commitCount}
-                          </td>
-                          <td className="px-4 py-3">
-                            {branch.isMerged ? (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                                <CheckCircle className="w-3 h-3 mr-1" />
-                                Merged
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                                <XCircle className="w-3 h-3 mr-1" />
-                                Unmerged
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                branch.riskLevel === 'high'
-                                  ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                                  : branch.riskLevel === 'medium'
-                                    ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-                                    : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                              }`}
-                            >
-                              {getRiskLabel(branch.riskLevel)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <BranchingSection branching={indicators.branching} onStrategyChange={onStrategyChange} />
       )}
 
       {/* Dependencies Section */}

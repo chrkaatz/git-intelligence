@@ -579,7 +579,12 @@ function buildTechnicalDebtIndicatorsPrompt(data: TechnicalDebtIndicators): stri
   const topQuickFix = data.quickFixCommits.slice(0, 10);
   const topBinary = data.largeBinaryFiles.slice(0, 10);
   const topVendored = data.vendoredCodeGrowth.slice(0, 10);
-  const topBranches = data.longLivedBranches.slice(0, 10);
+  const { branching } = data;
+  const countBranches = (status: string) =>
+    branching.branches.filter((branch) => branch.status === status).length;
+  const topBranches = branching.branches
+    .filter((branch) => branch.status === 'abandoned' || branch.status === 'drifting')
+    .slice(0, 10);
   const topStale = data.dependencyDrift.staleDependencies.slice(0, 10);
 
   return `You are an expert software engineering analyst. Analyze the following technical debt indicators to identify areas of concern and provide actionable recommendations.
@@ -634,11 +639,13 @@ ${topVendored
   )
   .join('\n')}
 
-LONG-LIVED BRANCHES:
+BRANCHES:
+- Branching strategy: ${branching.strategy} (${branching.isStrategySet ? 'set by the team' : `detected: ${branching.reasons.join('; ')}`})
+- ${branching.branches.length} branches, ${countBranches('merged')} already merged and safe to delete, ${countBranches('abandoned')} abandoned, ${countBranches('drifting')} open for too long
 ${topBranches
   .map(
     (b) =>
-      `- ${b.branchName}: ${b.daysSinceCreation} days old, ${b.commitCount} commits, ${b.isMerged ? 'merged' : 'unmerged'}, risk level: ${b.riskLevel}`
+      `- ${b.name}: ${b.status}, ${b.daysSinceFirstCommit} days old, last commit ${b.daysSinceLastCommit} days ago, ${b.ahead} commits not in ${b.base ?? 'any other branch'}, ${b.behind} behind it`
   )
   .join('\n')}
 
@@ -646,12 +653,6 @@ STALE DEPENDENCIES:
 ${topStale
   .map((s) => `- ${s.lockfile}: ${s.daysSinceUpdate} days since update, risk level: ${s.riskLevel}`)
   .join('\n')}
-
-BRANCH PROLIFERATION:
-- Total branches: ${data.branchProliferation.totalBranches}
-- Active branches: ${data.branchProliferation.activeBranches}
-- Unmerged branches: ${data.branchProliferation.unmergedBranches}
-- Risk level: ${data.branchProliferation.riskLevel}
 
 MISSING AUTOMATION:
 - Dependency automation: ${data.missingAutomation.hasDependencyAutomation ? 'Yes' : 'No'}

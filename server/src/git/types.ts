@@ -622,15 +622,47 @@ export interface VendoredCodeGrowth {
   riskLevel: 'low' | 'medium' | 'high';
 }
 
-export interface LongLivedBranch {
-  branchName: string;
-  createdAt: string;
+export type BranchingStrategy = 'trunk-based' | 'github-flow' | 'git-flow' | 'release-branches';
+
+export interface BranchFacts {
+  name: string;
+  isBot: boolean;
+  lastAuthor: string;
+  firstCommitDate: string; // Of the commits that only this branch has
   lastCommitDate: string;
-  daysSinceCreation: number;
+  base: string | null; // The branch it came from. Null if it has no commit in common with any.
+  ahead: number; // Commits that the base does not have
+  behind: number; // Commits of the base that it does not have
+  mergedBy: 'merge' | 'rebase' | 'squash' | null; // Null if not merged
+}
+
+/** How the last commits got into the default branch, without those of bots */
+export interface MainLine {
+  direct: number;
+  merged: number;
+  medianDays: number | null; // From the first commit of a merged branch to its merge. Null if too few.
+}
+
+export interface BranchingFacts {
+  detected: BranchingStrategy | 'unclear';
+  reasons: string[];
+  defaultBranch: string | null;
+  mainLine: MainLine;
+  branches: BranchFacts[];
+  isShallow: boolean; // Without the older commits, some of this is wrong
+}
+
+export interface BranchState extends BranchFacts {
+  status: 'permanent' | 'merged' | 'abandoned' | 'drifting' | 'active';
+  daysSinceFirstCommit: number;
   daysSinceLastCommit: number;
-  commitCount: number;
-  isMerged: boolean;
-  riskLevel: 'low' | 'medium' | 'high';
+}
+
+export interface BranchingAnalysis extends BranchingFacts {
+  strategy: BranchingStrategy | 'unclear'; // The one that the branches are judged by
+  isStrategySet: boolean; // By the user, and not detected
+  limits: { abandoned: number; drifting: number }; // In days
+  branches: BranchState[];
 }
 
 export interface DependencyBump {
@@ -657,14 +689,7 @@ export interface TechnicalDebtIndicators {
   quickFixCommits: QuickFixCommit[];
   largeBinaryFiles: LargeBinaryFile[];
   vendoredCodeGrowth: VendoredCodeGrowth[];
-  longLivedBranches: LongLivedBranch[];
-  branchProliferation: {
-    totalBranches: number;
-    activeBranches: number;
-    mergedBranches: number;
-    unmergedBranches: number;
-    riskLevel: 'low' | 'medium' | 'high';
-  };
+  branching: BranchingAnalysis;
   dependencyDrift: {
     lockfiles: string[];
     dependencyBumps: DependencyBump[];
@@ -748,7 +773,7 @@ export interface CrossRepoTechnicalDebtIndicators {
     totalQuickFixCommits: number;
     totalLargeBinaryFiles: number;
     totalVendoredCodeGrowth: number;
-    totalLongLivedBranches: number;
+    totalProblemBranches: number;
     averageBranchProliferation: number;
     reposWithStaleDependencies: number;
     reposWithoutDependencyAutomation: number;

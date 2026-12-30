@@ -1,4 +1,5 @@
 import type { CrossRepoTechnicalDebtIndicators as CrossRepoTechnicalDebtIndicatorsType } from '../api';
+import { getProblemBranches } from '../branching';
 import { GitBranch, AlertTriangle, Zap, FileArchive, Package, Wrench } from 'lucide-react';
 
 interface CrossRepoTechnicalDebtIndicatorsProps {
@@ -98,10 +99,10 @@ export function CrossRepoTechnicalDebtIndicators({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
-                Long-Lived Branches
+                Branches to Clean Up
               </p>
               <p className="text-2xl font-semibold text-gray-900 dark:text-white mt-1">
-                {indicators.aggregated.totalLongLivedBranches}
+                {indicators.aggregated.totalProblemBranches}
               </p>
             </div>
             <GitBranch className="w-6 h-6 text-blue-500" />
@@ -157,7 +158,7 @@ export function CrossRepoTechnicalDebtIndicators({
                   Quick Fixes
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Long Branches
+                  Branches to Clean Up
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Stale Deps
@@ -183,7 +184,7 @@ export function CrossRepoTechnicalDebtIndicators({
                     {repo.indicators.quickFixCommits.length}
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                    {repo.indicators.longLivedBranches.length}
+                    {getProblemBranches(repo.indicators.branching).length}
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
                     {repo.indicators.dependencyDrift.staleDependencies.length}

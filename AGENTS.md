@@ -163,6 +163,7 @@ src/
 │   ├── uploadedRepository.ts # Removes settings and hooks that run commands from uploads
 │   ├── dateRange.ts         # Date range of the current request, for git logs and cache keys
 │   ├── branch.ts            # Branch of the current request, for git logs, files and cache keys
+│   ├── branching.ts         # Branching strategy, and which branches are merged, abandoned or drifting
 │   ├── client.ts            # createGit: use instead of simpleGit, so that timeouts can stop git
 │   ├── stats.ts             # Basic repository statistics
 │   ├── developerAnalytics.ts # Developer analytics (churn, patterns, etc.)
@@ -207,8 +208,8 @@ src/
 
 ### Data Storage
 
-- **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. In it, don't write to the value of `??=` directly (`(draft.x ??= {}).y = 1`), as lowdb loses that. Return copies of the data, not the data itself
-  - **Schema Version**: Currently v9 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
+- **Database**: `server/db.jsonl` - LowDB database with schema versioning. `db.data` is read-only: change it with `db.update((draft) => ...)`, which has to be synchronous. In it, don't write to the value of `??=` directly (`(draft.x ??= {}).y = 1`), as lowdb loses that. It also ignores `undefined` as a new value: use `delete`. Return copies of the data, not the data itself
+  - **Schema Version**: Currently v10 (older versions are migrated automatically). Cached results stay valid until new commits or a changed `.mailmap`, so a fix to an analysis needs a migration that drops its cache
   - **Structure**:
     - `projects`: Array of project objects (id, name, description, timestamps)
     - `repositories`: Array of repository objects (id, projectId, path, name, timestamps)
@@ -286,6 +287,7 @@ src/
      - `GET /repositories` - List repositories (optional `?projectId=<id>` filter)
      - `GET /repositories/:id` - Get repository by ID
      - `GET /repositories/:id/branches` - List branches and the default branch
+     - `PUT /repositories/:id/branching-strategy` - Set the strategy (`strategy`, or `null` to detect it)
      - `POST /repositories` - Add repository (requires projectId, path, optional name, replace flag)
      - `POST /repositories/:id/fetch` - Fetch latest changes from remote (local repos only)
      - `DELETE /repositories/:id` - Remove repository

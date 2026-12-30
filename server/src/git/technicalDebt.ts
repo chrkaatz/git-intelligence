@@ -1,8 +1,15 @@
 import type { SimpleGit } from 'simple-git';
 import { getBranchArgs, getBranchCommit, getFilesCommit, listFiles } from './branch.js';
+import {
+  countProblemBranches,
+  getBranchingFacts,
+  judgeBranches,
+  NO_BRANCHING,
+} from './branching.js';
 import { createGit } from './client.js';
 import { getDateRangeArgs } from './dateRange.js';
 import {
+  getBranchingStrategy,
   getRepositories,
   getCachedTechnicalDebtIndicators,
   setCachedTechnicalDebtIndicators,
@@ -23,7 +30,6 @@ import type {
   QuickFixCommit,
   LargeBinaryFile,
   VendoredCodeGrowth,
-  LongLivedBranch,
   DependencyBump,
   StaleDependency,
 } from './types.js';
@@ -41,22 +47,10 @@ const LARGE_BINARY_THRESHOLD = {
   HIGH: 10 * 1024 * 1024, // 10MB
 };
 
-const LONG_LIVED_BRANCH_THRESHOLD = {
-  LOW: 30, // days
-  MEDIUM: 90,
-  HIGH: 180,
-};
-
 const STALE_DEPENDENCY_THRESHOLD = {
   LOW: 90, // days
   MEDIUM: 180,
   HIGH: 365,
-};
-
-const BRANCH_PROLIFERATION_THRESHOLD = {
-  LOW: 10,
-  MEDIUM: 20,
-  HIGH: 50,
 };
 
 // WIP commit keywords
@@ -638,260 +632,6 @@ async function detectVendoredCodeGrowth(
 }
 
 /**
- * Detect long-lived branches
- */
-async function detectLongLivedBranches(
-  repoPath: string,
-  git: SimpleGit
-): Promise<LongLivedBranch[]> {
-  const longLivedBranches: LongLivedBranch[] = [];
-  const now = new Date();
-
-  try {
-    // Find default branch (main, master, or develop)
-    const defaultBranches = ['main', 'master', 'develop'];
-    let defaultBranch: string | null = null;
-    for (const branch of defaultBranches) {
-      try {
-        await git.raw(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
-        defaultBranch = branch;
-        break;
-      } catch {
-        // Branch doesn't exist, try next
-      }
-    }
-
-    if (!defaultBranch) {
-      // If no default branch found, return empty
-      return [];
-    }
-
-    // Get only local branches (not remotes)
-    const branchesRaw = await git.raw([
-      'for-each-ref',
-      '--format=%(refname:short)|%(committerdate:iso)|%(objectname)',
-      'refs/heads/',
-    ]);
-
-    const branches = branchesRaw
-      .split('\n')
-      .filter((line) => line.trim() && !line.includes('HEAD'));
-
-    // Get merged branches
-    const mergedBranches = new Set<string>();
-    try {
-      const mergedRaw = await git.raw(['branch', '--merged', defaultBranch]);
-      const allMerged = mergedRaw
-        .split('\n')
-        .map((b) => b.trim().replace(/^\*\s*/, ''))
-        .filter((b) => b && b !== defaultBranch);
-      allMerged.forEach((b) => mergedBranches.add(b));
-    } catch {
-      // Ignore if can't determine merged branches
-    }
-
-    for (const branchLine of branches) {
-      const parts = branchLine.split('|');
-      if (parts.length >= 3) {
-        const branchName = parts[0];
-        const commitDateStr = parts[1];
-        const commitHash = parts[2];
-
-        // Skip default branches
-        if (branchName === defaultBranch || defaultBranches.includes(branchName)) {
-          continue;
-        }
-
-        try {
-          const commitDate = new Date(commitDateStr);
-          if (isNaN(commitDate.getTime())) continue;
-
-          // Get branch creation date (first commit unique to this branch)
-          // This finds the first commit on the branch that's not in the default branch
-          let createdAt = commitDate;
-          try {
-            // Find merge base with default branch
-            const mergeBaseRaw = await git.raw(['merge-base', defaultBranch, branchName]);
-            const mergeBase = mergeBaseRaw.trim();
-
-            if (mergeBase) {
-              // Get first commit on branch after merge base
-              const firstCommitRaw = await git.raw([
-                'log',
-                '--reverse',
-                '--format=%ad',
-                '--date=iso',
-                `${mergeBase}..${branchName}`,
-              ]);
-              const firstCommitLines = firstCommitRaw.split('\n').filter((l) => l.trim());
-              if (firstCommitLines.length > 0) {
-                const firstCommitDate = new Date(firstCommitLines[0]);
-                if (!isNaN(firstCommitDate.getTime())) {
-                  createdAt = firstCommitDate;
-                }
-              }
-            }
-          } catch {
-            // Fallback: use last commit date if we can't determine creation date
-            createdAt = commitDate;
-          }
-
-          const daysSinceCreation = Math.floor(
-            (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24)
-          );
-          const daysSinceLastCommit = Math.floor(
-            (now.getTime() - commitDate.getTime()) / (1000 * 60 * 60 * 24)
-          );
-
-          // Get commit count (commits unique to this branch)
-          let commitCount = 0;
-          try {
-            const mergeBaseRaw = await git.raw(['merge-base', defaultBranch, branchName]);
-            const mergeBase = mergeBaseRaw.trim();
-            if (mergeBase) {
-              const commitCountRaw = await git.raw([
-                'rev-list',
-                '--count',
-                `${mergeBase}..${branchName}`,
-              ]);
-              commitCount = parseInt(commitCountRaw.trim(), 10) || 0;
-            } else {
-              const commitCountRaw = await git.raw(['rev-list', '--count', branchName]);
-              commitCount = parseInt(commitCountRaw.trim(), 10) || 0;
-            }
-          } catch {
-            // Fallback: count all commits on branch
-            const commitCountRaw = await git.raw(['rev-list', '--count', branchName]);
-            commitCount = parseInt(commitCountRaw.trim(), 10) || 0;
-          }
-
-          if (daysSinceCreation >= LONG_LIVED_BRANCH_THRESHOLD.LOW) {
-            longLivedBranches.push({
-              branchName,
-              createdAt: createdAt.toISOString(),
-              lastCommitDate: commitDate.toISOString(),
-              daysSinceCreation,
-              daysSinceLastCommit,
-              commitCount,
-              isMerged: mergedBranches.has(branchName),
-              riskLevel: getRiskLevel(daysSinceCreation, LONG_LIVED_BRANCH_THRESHOLD),
-            });
-          }
-        } catch {
-          continue;
-        }
-      }
-    }
-  } catch (error) {
-    console.error('Error detecting long-lived branches:', error);
-  }
-
-  return longLivedBranches.sort((a, b) => b.daysSinceCreation - a.daysSinceCreation).slice(0, 50);
-}
-
-/**
- * Analyze branch proliferation
- */
-async function analyzeBranchProliferation(
-  repoPath: string,
-  git: SimpleGit
-): Promise<TechnicalDebtIndicators['branchProliferation']> {
-  try {
-    // Find default branch
-    const defaultBranches = ['main', 'master', 'develop'];
-    let defaultBranch: string | null = null;
-    for (const branch of defaultBranches) {
-      try {
-        await git.raw(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
-        defaultBranch = branch;
-        break;
-      } catch {
-        // Branch doesn't exist, try next
-      }
-    }
-
-    if (!defaultBranch) {
-      return {
-        totalBranches: 0,
-        activeBranches: 0,
-        mergedBranches: 0,
-        unmergedBranches: 0,
-        riskLevel: 'low',
-      };
-    }
-
-    // Get only local branches (not remotes)
-    const branchesRaw = await git.raw([
-      'for-each-ref',
-      '--format=%(refname:short)|%(committerdate:iso)',
-      'refs/heads/',
-    ]);
-
-    const allBranches = branchesRaw
-      .split('\n')
-      .filter((line) => line.trim() && !line.includes('HEAD'))
-      .map((line) => {
-        const [name, dateStr] = line.split('|');
-        return {
-          name: name?.trim() || '',
-          date: dateStr ? new Date(dateStr.trim()) : null,
-        };
-      })
-      .filter((b) => b.name && b.date && !isNaN(b.date.getTime()))
-      .filter((b) => b.name !== defaultBranch && !defaultBranches.includes(b.name)); // Exclude default branches
-
-    const totalBranches = allBranches.length;
-
-    // Get merged branches
-    const mergedBranches = new Set<string>();
-    try {
-      const mergedRaw = await git.raw(['branch', '--merged', defaultBranch]);
-      const allMerged = mergedRaw
-        .split('\n')
-        .map((b) => b.trim().replace(/^\*\s*/, ''))
-        .filter((b) => b && b !== defaultBranch);
-      allMerged.forEach((b) => mergedBranches.add(b));
-    } catch {
-      // Ignore if can't determine merged branches
-    }
-
-    const mergedCount = allBranches.filter((b) => mergedBranches.has(b.name)).length;
-    const unmergedCount = totalBranches - mergedCount;
-
-    // Active branches = branches with commits in last 90 days
-    const now = new Date();
-    const activeBranches = new Set<string>();
-    for (const branch of allBranches) {
-      if (branch.date) {
-        const daysSince = Math.floor(
-          (now.getTime() - branch.date.getTime()) / (1000 * 60 * 60 * 24)
-        );
-        if (daysSince <= 90) {
-          activeBranches.add(branch.name);
-        }
-      }
-    }
-
-    return {
-      totalBranches,
-      activeBranches: activeBranches.size,
-      mergedBranches: mergedCount,
-      unmergedBranches: unmergedCount,
-      riskLevel: getRiskLevel(totalBranches, BRANCH_PROLIFERATION_THRESHOLD),
-    };
-  } catch (error) {
-    console.error('Error analyzing branch proliferation:', error);
-    return {
-      totalBranches: 0,
-      activeBranches: 0,
-      mergedBranches: 0,
-      unmergedBranches: 0,
-      riskLevel: 'low',
-    };
-  }
-}
-
-/**
  * Analyze dependency drift
  */
 async function analyzeDependencyDrift(
@@ -1203,28 +943,22 @@ export async function getTechnicalDebtIndicators(
         index: 5,
       },
       {
-        name: 'Detecting long-lived branches',
-        fn: () => detectLongLivedBranches(repoPath, git),
-        weight: 15,
+        name: 'Analyzing branches',
+        fn: () => getBranchingFacts(git),
+        weight: 20,
         index: 6,
-      },
-      {
-        name: 'Analyzing branch proliferation',
-        fn: () => analyzeBranchProliferation(repoPath, git),
-        weight: 5,
-        index: 7,
       },
       {
         name: 'Analyzing dependency drift',
         fn: () => analyzeDependencyDrift(repoPath, git),
         weight: 15,
-        index: 8,
+        index: 7,
       },
       {
         name: 'Checking automation',
         fn: () => analyzeMissingAutomation(repoPath),
         weight: 10,
-        index: 9,
+        index: 8,
       },
     ];
 
@@ -1249,17 +983,11 @@ export async function getTechnicalDebtIndicators(
           results[task.index] =
             task.index === 2 || task.index === 3
               ? []
-              : task.index === 7
-                ? {
-                    totalBranches: 0,
-                    activeBranches: 0,
-                    mergedBranches: 0,
-                    unmergedBranches: 0,
-                    riskLevel: 'low' as const,
-                  }
-                : task.index === 8
+              : task.index === 6
+                ? NO_BRANCHING
+                : task.index === 7
                   ? { lockfiles: [], dependencyBumps: [], staleDependencies: [] }
-                  : task.index === 9
+                  : task.index === 8
                     ? {
                         hasDependencyAutomation: false,
                         hasCicdAutomation: false,
@@ -1287,8 +1015,7 @@ export async function getTechnicalDebtIndicators(
       quickFixCommits,
       largeBinaryFiles,
       vendoredCodeGrowth,
-      longLivedBranches,
-      branchProliferation,
+      branchingFacts,
       dependencyDrift,
       missingAutomation,
     ] = results;
@@ -1302,8 +1029,7 @@ export async function getTechnicalDebtIndicators(
       quickFixCommits,
       largeBinaryFiles,
       vendoredCodeGrowth,
-      longLivedBranches,
-      branchProliferation,
+      branching: judgeBranches(branchingFacts, await getBranchingStrategy(repoPath)),
       dependencyDrift,
       missingAutomation,
     };
@@ -1374,7 +1100,7 @@ export async function getCrossRepoTechnicalDebtIndicators(
         totalQuickFixCommits: 0,
         totalLargeBinaryFiles: 0,
         totalVendoredCodeGrowth: 0,
-        totalLongLivedBranches: 0,
+        totalProblemBranches: 0,
         averageBranchProliferation: 0,
         reposWithStaleDependencies: 0,
         reposWithoutDependencyAutomation: 0,
@@ -1427,16 +1153,14 @@ export async function getCrossRepoTechnicalDebtIndicators(
       (sum, r) => sum + r.indicators.vendoredCodeGrowth.length,
       0
     ),
-    totalLongLivedBranches: validAnalyses.reduce(
-      (sum, r) => sum + r.indicators.longLivedBranches.length,
+    totalProblemBranches: validAnalyses.reduce(
+      (sum, r) => sum + countProblemBranches(r.indicators.branching),
       0
     ),
     averageBranchProliferation:
       validAnalyses.length > 0
-        ? validAnalyses.reduce(
-            (sum, r) => sum + r.indicators.branchProliferation.totalBranches,
-            0
-          ) / validAnalyses.length
+        ? validAnalyses.reduce((sum, r) => sum + r.indicators.branching.branches.length, 0) /
+          validAnalyses.length
         : 0,
     reposWithStaleDependencies: validAnalyses.filter(
       (r) => r.indicators.dependencyDrift.staleDependencies.length > 0

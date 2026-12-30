@@ -24,6 +24,8 @@ export {
   addRepository,
   removeRepository,
   reorderRepositories,
+  getBranchingStrategy,
+  setBranchingStrategy,
 } from './db/repositories.js';
 
 export {

@@ -33,19 +33,27 @@ export function getBranchKey(): string {
   return branch ? `|${branch}` : '';
 }
 
-async function readBranches(git: SimpleGit) {
+export interface BranchTip {
+  hash: string;
+  date: number; // In seconds
+  author: string;
+  // If the local branch and the one on origin differ, the older one of them
+  otherHash?: string;
+}
+
+export async function readBranches(git: SimpleGit) {
   const refs = await git.raw([
     'for-each-ref',
-    '--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(symref)%00%(HEAD)',
+    '--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(symref)%00%(HEAD)%00%(authorname)',
     'refs/heads/',
     'refs/remotes/',
   ]);
 
-  const branches = new Map<string, { hash: string; date: number }>();
+  const branches = new Map<string, BranchTip>();
   let remoteDefault: string | undefined;
   let checkedOut: string | undefined;
   for (const line of refs.split('\n')) {
-    const [ref, hash, timestamp, symref, head] = line.split('\0');
+    const [ref, hash, timestamp, symref, head, author] = line.split('\0');
     if (!hash) continue;
     const name = getBranchName(ref);
     if (symref) {
@@ -56,7 +64,13 @@ async function readBranches(git: SimpleGit) {
     // A local branch is often behind the one on origin, or ahead of it. The newer one counts.
     const date = Number(timestamp);
     const other = branches.get(name);
-    if (!other || date > other.date) branches.set(name, { hash, date });
+    const tip: BranchTip = { hash, date, author };
+    if (!other) {
+      branches.set(name, tip);
+    } else if (hash !== other.hash) {
+      const [newer, older] = date > other.date ? [tip, other] : [other, tip];
+      branches.set(name, { ...newer, otherHash: older.hash });
+    }
   }
 
   const newest = [...branches].sort((a, b) => b[1].date - a[1].date)[0]?.[0];

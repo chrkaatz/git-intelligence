@@ -220,8 +220,10 @@ describe('analysis of a real repository', () => {
       const results = await runWithDateRange(range, () =>
         Promise.all(analyses.map((analyze) => analyze(repo, false)))
       );
-      // JSON turns NaN and Infinity into null
-      expect(JSON.stringify(results)).not.toContain('null');
+      JSON.stringify(results, (key, value) => {
+        if (typeof value === 'number') expect(value, key).toSatisfy(Number.isFinite);
+        return value;
+      });
       expect(results[0]).toMatchObject({
         summary: { totalCommits: 0 },
         locHistory: [{ date: '2022-01-01', loc: 5 }],

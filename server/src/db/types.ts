@@ -1,4 +1,5 @@
 import type { DateRange } from '../git/dateRange.js';
+import type { BranchingStrategy } from '../git/types.js';
 
 export interface Repository {
   id: string;
@@ -6,6 +7,7 @@ export interface Repository {
   path: string;
   name: string;
   order?: number; // Order for sorting repositories within a project (lower numbers appear first)
+  branchingStrategy?: BranchingStrategy; // Detected if not set
   createdAt?: string;
   updatedAt?: string;
 }

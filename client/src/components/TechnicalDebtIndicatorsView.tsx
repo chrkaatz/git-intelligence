@@ -6,6 +6,8 @@ import {
   getTechnicalDebtIndicatorsStatus,
   getTechnicalDebtIndicators,
   getOllamaSettings,
+  setBranchingStrategy,
+  type BranchingStrategy,
   type TechnicalDebtIndicators as TechnicalDebtIndicatorsType,
 } from '../api';
 import { Loader2, AlertCircle } from 'lucide-react';
@@ -230,6 +232,18 @@ export function TechnicalDebtIndicatorsView() {
     }
   }, [repoId, indicators]);
 
+  const handleStrategyChange = async (strategy: BranchingStrategy | null) => {
+    if (!repoId) return;
+    try {
+      await setBranchingStrategy(repoId, strategy);
+    } catch {
+      showNotification('error', 'Failed to save the branching strategy', 5000);
+      return;
+    }
+    // The results are cached, only the branches are judged again
+    await fetchIndicators(false);
+  };
+
   // Cleanup polling on unmount
   useEffect(() => {
     return () => {
@@ -319,7 +333,10 @@ export function TechnicalDebtIndicatorsView() {
             title="AI Insights - Technical Debt Indicators"
             ollamaEnabled={ollamaEnabled}
           />
-          <TechnicalDebtIndicatorsComponent indicators={indicators} />
+          <TechnicalDebtIndicatorsComponent
+            indicators={indicators}
+            onStrategyChange={handleStrategyChange}
+          />
         </>
       ) : (
         <div className="text-center py-12 text-gray-500">

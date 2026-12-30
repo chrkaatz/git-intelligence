@@ -13,6 +13,7 @@ import {
   migrateToSchemaV7,
   migrateToSchemaV8,
   migrateToSchemaV9,
+  migrateToSchemaV10,
   defaultData,
 } from '../database';
 import type { DatabaseSchema } from '../types';
@@ -345,6 +346,24 @@ describe('database', () => {
       expect(data.developerAnalyticsCache).toEqual({});
       expect(Object.keys(data.aiInsightsCache!)).toEqual(['/repo:codebase-health']);
       expect(data.analysisCache).toHaveProperty('/repo');
+    });
+  });
+
+  describe('migrateToSchemaV10', () => {
+    it('should drop the results about branches', () => {
+      const data = {
+        analysisCache: { '/repo': {} },
+        technicalDebtCache: { '/repo': {} },
+        codebaseHealthCache: { '/repo': {} },
+      } as unknown as DatabaseSchema;
+
+      migrateToSchemaV10(data);
+
+      expect(data).toEqual({
+        analysisCache: { '/repo': {} },
+        technicalDebtCache: {},
+        codebaseHealthCache: {},
+      });
     });
   });
 });

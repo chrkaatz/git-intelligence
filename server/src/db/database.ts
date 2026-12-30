@@ -36,7 +36,7 @@ export const defaultData: DatabaseSchema = {
   socialNetworkAnalysisCache: {},
   readinessDiagnosticsCache: {},
   ollamaSettings: defaultOllamaSettings,
-  schemaVersion: 9, // Current schema version
+  schemaVersion: 10, // Current schema version
 };
 
 let db: Database | null = null;
@@ -92,6 +92,7 @@ function migrate(data: DatabaseSchema): void {
     [7, migrateToSchemaV7],
     [8, migrateToSchemaV8],
     [9, migrateToSchemaV9],
+    [10, migrateToSchemaV10],
   ];
   for (const [version, migrateToVersion] of migrations) {
     if (!data.schemaVersion || data.schemaVersion < version) {
@@ -180,6 +181,14 @@ export function migrateToSchemaV8(data: DatabaseSchema): void {
 export function migrateToSchemaV9(data: DatabaseSchema): void {
   data.developerAnalyticsCache = {};
   dropAIInsights(data, 'developer-analytics');
+}
+
+// Drop the results about branches, which have another format
+export function migrateToSchemaV10(data: DatabaseSchema): void {
+  data.technicalDebtCache = {};
+  data.codebaseHealthCache = {};
+  dropAIInsights(data, 'technical-debt-indicators');
+  dropAIInsights(data, 'codebase-health');
 }
 
 function dropAIInsights(data: DatabaseSchema, analysisType: string): void {

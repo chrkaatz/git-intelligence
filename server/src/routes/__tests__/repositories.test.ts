@@ -186,6 +186,23 @@ describe('Repositories Routes', () => {
     });
   });
 
+  describe('PUT /repositories/:id/branching-strategy', () => {
+    it('should set the strategy and remove it again', async () => {
+      const project = await projectsDb.addProject('Test Project');
+      const repo = await repositoriesDb.addRepository(project.id, '/path/to/repo', 'Test Repo');
+      const put = (strategy: unknown, id = repo.id) =>
+        request(app).put(`/repositories/${id}/branching-strategy`).send({ strategy });
+
+      expect((await put('git-flow')).body.branchingStrategy).toBe('git-flow');
+      expect(await repositoriesDb.getBranchingStrategy('/path/to/repo')).toBe('git-flow');
+      expect((await put('waterfall')).status).toBe(400);
+      expect((await put(undefined)).status).toBe(400);
+      expect((await put(null)).status).toBe(200);
+      expect(await repositoriesDb.getBranchingStrategy('/path/to/repo')).toBeUndefined();
+      expect((await put('git-flow', 'unknown')).status).toBe(404);
+    });
+  });
+
   describe('DELETE /repositories/:id', () => {
     it('should delete a repository', async () => {
       const project = await projectsDb.addProject('Test Project');

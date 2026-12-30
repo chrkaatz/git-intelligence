@@ -15,6 +15,9 @@
   - Repository evolution shows the whole history by default instead of the last 12 months. It no longer keeps a copy of the file list for every day, which was the reason for the limit.
 - **Branch Filter**
   - Every analytics page can be limited to the default branch, or to any branch of a repository, so that abandoned branches and unmerged work don't count. The endpoints take `branch`.
+- **Branching Strategy**
+  - Technical debt now detects how a repository works with branches (trunk based, GitHub flow, Git flow, release branches) and why. You can also set it yourself.
+  - Branches are judged by that strategy: safe to delete, abandoned or drifting. Those of bots are listed on their own.
 - **"Analyze All" Survives Restarts**
   - Jobs that are not finished continue after a restart of the server, and the page keeps showing their progress. A job that stops the server three times is given up.
 - **`.mailmap` Support**
@@ -26,6 +29,7 @@
 
 - The growth curve of repository evolution was the wrong way round, so that a growing repository seemed to shrink. Its results are recalculated once after the update (schema version 8).
 - Churn in the contributions overview is now counted for those who change someone else's file within 30 days after it was created. Before, it was often counted for the creator. Its results are recalculated once after the update (schema version 9).
+- Technical debt only looked at local branches, so a fresh clone seemed to have none. Codebase health counted a branch twice that is local and on `origin`. Both now also recognize branches that were rebased or squashed, and notice when a branch is deleted. Their results are recalculated once after the update (schema version 10).
 - The very first AI insight was not cached.
 - Leaving the technical debt page during an analysis no longer leaves its notification behind.
 - Uploads larger than 1 MB no longer fail in Docker (the Nginx limit now matches the server's 100 MB limit).

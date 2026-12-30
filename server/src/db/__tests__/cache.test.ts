@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { setBranchingStrategy } from '../repositories';
 import { runWithBranch } from '../../git/branch';
 import { runWithDateRange } from '../../git/dateRange';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -38,9 +39,10 @@ vi.mock('../database', async () => {
 // Mock the git utils module
 vi.mock('../../git/utils', () => ({
   getLatestCommitHash: vi.fn(),
+  getBranchesHash: vi.fn(async () => 'branches'),
 }));
 
-import { getLatestCommitHash } from '../../git/utils';
+import { getBranchesHash, getLatestCommitHash } from '../../git/utils';
 const mockGetLatestCommitHash = vi.mocked(getLatestCommitHash);
 
 const mockGetDb = vi.mocked(getDb);
@@ -107,6 +109,47 @@ describe('cache', () => {
     expect(
       await runWithBranch('main', () => runWithDateRange(range, () => getCachedStats('/repo')))
     ).toBeNull();
+  });
+
+  describe('branches', () => {
+    const facts = {
+      detected: 'github-flow',
+      defaultBranch: 'main',
+      branches: [
+        { name: 'x', behind: 0, firstCommitDate: '2024-01-01', lastCommitDate: '2024-01-01' },
+      ],
+    };
+
+    it('should judge the cached branches by the strategy that is set now', async () => {
+      const database = await getDb();
+      database.update((draft) => {
+        draft.repositories.push({ id: 'r1', projectId: 'p1', path: '/repo', name: 'Repo' });
+      });
+      await setCachedTechnicalDebtIndicators('/repo', { branching: facts });
+      expect((await getCachedTechnicalDebtIndicators('/repo')).branching).toMatchObject({
+        strategy: 'github-flow',
+        isStrategySet: false,
+        branches: [{ name: 'x', status: 'abandoned' }],
+      });
+
+      await setBranchingStrategy('r1', 'git-flow');
+      expect((await getCachedTechnicalDebtIndicators('/repo')).branching).toMatchObject({
+        strategy: 'git-flow',
+        isStrategySet: true,
+      });
+    });
+
+    it('should only drop the results about branches when a branch is deleted', async () => {
+      mockGetLatestCommitHash.mockResolvedValue('hash');
+      await setCachedTechnicalDebtIndicators('/repo', { branching: facts });
+      await setCachedAIInsights('/repo', 'technical-debt-indicators', 'text');
+      await setCachedStats('/repo', { commits: 1 });
+      vi.mocked(getBranchesHash).mockResolvedValueOnce('others').mockResolvedValueOnce('others');
+
+      expect(await getCachedTechnicalDebtIndicators('/repo')).toBeNull();
+      expect(await getCachedAIInsights('/repo', 'technical-debt-indicators')).toBeNull();
+      expect(await getCachedStats('/repo')).toEqual({ commits: 1 });
+    });
   });
 
   describe('.mailmap', () => {
@@ -440,7 +483,7 @@ describe('cache', () => {
 
       const db = await getDb();
       const cached = db.data.technicalDebtCache?.['/test/repo'];
-      expect(cached?.latestCommitHash).toBe('stored456hash');
+      expect(cached?.latestCommitHash).toBe('stored456hash:branches');
       expect(cached?.indicators).toEqual({ debtScore: 75 });
     });
   });

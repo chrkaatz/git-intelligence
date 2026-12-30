@@ -3,6 +3,7 @@ import path from 'path';
 import { getDb } from './database.js';
 import { clearCache } from './cache.js';
 import { deleteUploadedFolder } from './fileUtils.js';
+import type { BranchingStrategy } from '../git/types.js';
 import type { Repository } from './types.js';
 
 export async function getRepositories(projectId?: string): Promise<Repository[]> {
@@ -86,6 +87,46 @@ export async function addRepository(
     draft.repositories.push(newRepository);
   });
   return newRepository;
+}
+
+/**
+ * The strategy that was set for a repository, or undefined if it is to be detected
+ */
+export async function getBranchingStrategy(
+  repoPath: string
+): Promise<BranchingStrategy | undefined> {
+  const database = await getDb();
+  return database.data.repositories.find((r) => r.path === repoPath)?.branchingStrategy;
+}
+
+/**
+ * Returns null if there is no such repository
+ */
+export async function setBranchingStrategy(
+  id: string,
+  strategy: BranchingStrategy | undefined
+): Promise<Repository | null> {
+  const database = await getDb();
+  database.update((draft) => {
+    const repository = draft.repositories.find((r) => r.id === id);
+    if (!repository) return;
+    if (strategy) {
+      repository.branchingStrategy = strategy;
+    } else {
+      delete repository.branchingStrategy; // lowdb ignores undefined
+    }
+    repository.updatedAt = new Date().toISOString();
+    // The insights are about the branches as they were judged before
+    for (const [key, entry] of Object.entries(draft.aiInsightsCache ?? {})) {
+      if (
+        entry.repoPath === repository.path &&
+        entry.analysisType === 'technical-debt-indicators'
+      ) {
+        delete draft.aiInsightsCache?.[key];
+      }
+    }
+  });
+  return getRepository(id);
 }
 
 export async function reorderRepositories(
