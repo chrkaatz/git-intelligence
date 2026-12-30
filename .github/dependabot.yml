@@ -6,6 +6,12 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 10
+    # One pull request a week for all small updates. Major ones still get their own.
+    groups:
+      minor-and-patch:
+        update-types:
+          - 'minor'
+          - 'patch'
     labels:
       - 'dependencies'
       - 'npm'
@@ -18,6 +24,16 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 10
+    # One pull request a week for all small updates. Major ones still get their own.
+    groups:
+      minor-and-patch:
+        update-types:
+          - 'minor'
+          - 'patch'
+    # These have to match the version of Node.js that the project runs on
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     labels:
       - 'dependencies'
       - 'npm'
@@ -31,6 +47,16 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 10
+    # One pull request a week for all small updates. Major ones still get their own.
+    groups:
+      minor-and-patch:
+        update-types:
+          - 'minor'
+          - 'patch'
+    # These have to match the version of Node.js that the project runs on
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     labels:
       - 'dependencies'
       - 'npm'
